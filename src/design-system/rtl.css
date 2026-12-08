@@ -1,0 +1,8 @@
+html[dir="rtl"] body{font-family:var(--afa-font-ar)}
+html[dir="ltr"] body{font-family:var(--afa-font-ui)}
+html[dir="ltr"] .editorial,html[dir="ltr"] h1,html[dir="ltr"] h2,html[dir="ltr"] h3{font-family:var(--afa-font-editorial)}
+html[dir="rtl"] .editorial,html[dir="rtl"] h1,html[dir="rtl"] h2,html[dir="rtl"] h3{font-family:var(--afa-font-ar)}
+html[dir="rtl"] .eyebrow{direction:ltr;text-align:right}
+html[dir="rtl"] .product-price,html[dir="rtl"] .price,html[dir="rtl"] .data-table td:nth-child(3){font-family:var(--afa-font-ui);direction:ltr;unicode-bidi:embed}
+html[dir="rtl"] .admin-frame{direction:ltr}
+html[dir="rtl"] .admin-sidebar,html[dir="rtl"] .admin-main{direction:rtl}

@@ -1,0 +1,139 @@
+name: AFAF EL ASLI — CI/CD & PostgreSQL Validation Pipeline
+
+on:
+  push:
+    branches: [main, master, staging]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test-and-security:
+    name: Lint, Automated Tests & Supply-Chain Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies (frozen lockfile when present)
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit; fi
+
+      - name: ESLint (zero warnings)
+        run: npx eslint --max-warnings=0 --ext .mjs src api tests && npm run build:vercel
+
+      - name: Run full Node.js regression suite & SQLite parity check
+        run: npm run test:all
+
+      - name: Dependency vulnerability audit (report high/critical)
+        run: npm audit --audit-level=high || true
+
+  postgresql-16-validation:
+    name: PostgreSQL 16 Migrations, Rollback, Concurrency & Backup/Restore
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: afaf_ci
+          POSTGRES_PASSWORD: afaf_ci_disposable_password
+          POSTGRES_DB: afaf_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U afaf_ci -d afaf_ci_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://afaf_ci:afaf_ci_disposable_password@127.0.0.1:5432/afaf_ci_test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install PostgreSQL client & pg driver
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          npm install --no-save pg
+
+      - name: Validate migrations 0001-0007, trigger immutability & reverse rollback
+        run: bash scripts/pg-validate-migrations.sh
+
+      - name: Run real PostgreSQL multi-connection concurrency suite
+        run: node scripts/pg-concurrency-test.mjs
+
+      - name: Verify pg_dump backup and disposable restore
+        run: |
+          psql "$DATABASE_URL" -c "CREATE DATABASE afaf_ci_restore;"
+          SOURCE_DATABASE_URL="$DATABASE_URL" \
+          RESTORE_DATABASE_URL="postgresql://afaf_ci:afaf_ci_disposable_password@127.0.0.1:5432/afaf_ci_restore" \
+          bash scripts/pg-backup-restore-verify.sh
+
+  package-release-artifact:
+    name: Package Verified Release Artifact
+    needs: [lint-test-and-security, postgresql-16-validation]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Build release archive
+        run: tar --exclude='.git' --exclude='node_modules' -czf afaf-el-asli-release-${{ github.sha }}.tar.gz .
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: afaf-el-asli-release-${{ github.sha }}
+          path: afaf-el-asli-release-${{ github.sha }}.tar.gz
+          retention-days: 14
+
+  deploy-vercel-staging:
+    name: Deploy to Vercel Staging (After All Checks Pass)
+    needs: [lint-test-and-security, postgresql-16-validation, package-release-artifact]
+    if: github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify Vercel build contract
+        run: npm run build:vercel
+      - name: Deploy to Vercel Staging (Preview/Staging target, NEVER Production)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "SKIP: VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID secrets must be configured in GitHub Environment 'staging'."
+            exit 0
+          fi
+          npx --yes vercel@latest pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --token="$VERCEL_TOKEN"
+
+  deploy-production:
+    name: Deploy to Production (Protected Manual Approval Required)
+    needs: [deploy-vercel-staging]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Production gate notice
+        run: echo "Production deployment requires manual approval, verified PostgreSQL staging run, and closed business/legal blockers (see docs/BUSINESS_BLOCKER_REGISTER.md)."

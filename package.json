@@ -1,0 +1,45 @@
+{
+  "name": "afaf-el-asli-ecommerce",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AFAF EL ASLI (\u0639\u0641\u0627\u0641 \u0627\u0644\u0623\u0635\u0644\u064a) \u2014 Bilingual (AR RTL / FR LTR) B2C Modest Fashion E-Commerce Platform for Algeria",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "scripts": {
+    "dev:sandbox": "node src/server/start.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint src api tests",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mjs,json,md,css}\"",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:verify:sqlite": "python3 tests/verify_db_transactions.py",
+    "test": "node --test tests/*.test.mjs",
+    "test:all": "npm test && npm run db:verify:sqlite",
+    "build:vercel": "node scripts/vercel-build-check.mjs",
+    "db:migrate:pg": "node scripts/pg-migrate.mjs"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.36.4",
+    "next": "^15.1.0",
+    "pg": "^8.13.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "drizzle-kit": "^0.28.1",
+    "eslint": "^9.16.0",
+    "eslint-config-next": "^15.1.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  }
+}

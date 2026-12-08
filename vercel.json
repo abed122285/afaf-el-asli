@@ -1,0 +1,48 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "public",
+  "regions": ["cdg1"],
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 10,
+      "memory": 512
+    },
+    "api/cron/outbox.mjs": {
+      "maxDuration": 10,
+      "memory": 256
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/assets/(.*)",
+      "destination": "/assets/$1"
+    },
+    {
+      "source": "/api/cron/outbox",
+      "destination": "/api/cron/outbox.mjs"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/index.mjs"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/outbox",
+      "schedule": "*/15 * * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" }
+      ]
+    }
+  ]
+}

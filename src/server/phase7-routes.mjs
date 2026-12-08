@@ -1,0 +1,532 @@
+import { formatDzdFromCentimes, getDirection, resolveLocale } from "../lib/i18n/index.mjs";
+import { escapeHtml } from "../lib/security/session.mjs";
+import { hasPermission, PERMISSIONS } from "../lib/security/rbac.mjs";
+
+function renderAdminShell({ locale = "ar", activeNav = "dashboard", title = "Dashboard", actor, contentHtml }) {
+  const loc = resolveLocale(locale);
+  const dir = getDirection(loc);
+  const otherLocale = loc === "ar" ? "fr" : "ar";
+
+  const navItems = [
+    { key: "dashboard", href: `/admin/dashboard?locale=${loc}`, ar: "لوحة المؤشرات", fr: "Tableau de bord", perm: PERMISSIONS.DASHBOARD_VIEW },
+    { key: "orders", href: "/admin/orders", ar: "الطلبات وCOD", fr: "Commandes & COD", perm: PERMISSIONS.ORDERS_READ },
+    { key: "payments", href: "/admin/payments", ar: "المدفوعات والتسوية", fr: "Paiements", perm: PERMISSIONS.PAYMENTS_READ },
+    { key: "shipments", href: "/admin/shipments", ar: "الشحن والتتبع", fr: "Expéditions", perm: PERMISSIONS.ORDERS_READ },
+    { key: "reviews", href: `/admin/reviews?locale=${loc}`, ar: "التقييمات", fr: "Avis clients", perm: PERMISSIONS.REVIEWS_MODERATE },
+    { key: "cms", href: `/admin/cms?locale=${loc}`, ar: "إدارة المحتوى", fr: "Contenu CMS", perm: PERMISSIONS.CONTENT_WRITE },
+    { key: "reports", href: `/admin/reports?locale=${loc}`, ar: "التقارير الداخلية", fr: "Rapports internes", perm: PERMISSIONS.REPORTS_READ },
+    { key: "users", href: `/admin/users?locale=${loc}`, ar: "الفريق والصلاحيات", fr: "Équipe & Rôles", perm: PERMISSIONS.USERS_MANAGE_ROLES },
+    { key: "audit", href: `/admin/audit-log?locale=${loc}`, ar: "سجل التدقيق", fr: "Journal d'audit", perm: PERMISSIONS.AUDIT_LOG_READ },
+    { key: "settings", href: `/admin/settings?locale=${loc}`, ar: "الإعدادات", fr: "Paramètres", perm: PERMISSIONS.SETTINGS_WRITE },
+  ];
+
+  const visibleNav = navItems
+    .filter((item) => hasPermission(actor, item.perm))
+    .map(
+      (item) =>
+        `<a class="admin-nav-item ${activeNav === item.key ? "active" : ""}" style="display:block" href="${item.href}">${escapeHtml(loc === "ar" ? item.ar : item.fr)}</a>`,
+    )
+    .join("");
+
+  return `<!DOCTYPE html>
+<html lang="${loc}" dir="${dir}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)} — AFAF EL ASLI Back Office</title>
+  <link rel="stylesheet" href="/assets/design-tokens.css" />
+  <link rel="stylesheet" href="/assets/rtl.css" />
+  <link rel="stylesheet" href="/assets/components.css" />
+</head>
+<body>
+  <div class="admin-frame">
+    <aside class="admin-sidebar" aria-label="Admin Navigation">
+      <div class="brand-lockup" style="margin-bottom:20px">
+        <img class="brand-mark" src="/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png" alt="AFAF EL ASLI" />
+        <div class="admin-brand" style="margin:0">AFAF EL ASLI<small style="display:block;font-size:11px;color:#D8CCC4">${escapeHtml(actor.roles.join(", "))}</small></div>
+      </div>
+      <nav>${visibleNav}</nav>
+      <div style="margin-top:24px">
+        <a class="button button-soft" href="?locale=${otherLocale}">${loc === "ar" ? "Français" : "العربية"}</a>
+      </div>
+    </aside>
+    <main class="admin-main">
+      <div class="admin-topbar">
+        <h2>${escapeHtml(title)}</h2>
+        <span class="status-pill">${escapeHtml(actor.email)}</span>
+      </div>
+      ${contentHtml}
+    </main>
+  </div>
+</body>
+</html>`;
+}
+
+export async function handlePhase7Routes({
+  req,
+  res,
+  url,
+  pathname,
+  readJsonBody,
+  getAuthenticatedStaff,
+  getAuthenticatedCustomer,
+  requireCsrf,
+  adminService,
+}) {
+  // 1. Public Approved Product Reviews & Customer Verified-Purchase Review Submission
+  const pubRevMatch = pathname.match(/^\/api\/products\/([^/]+)\/reviews$/);
+  if (req.method === "GET" && pubRevMatch) {
+    const data = await adminService.getPublicProductReviews(decodeURIComponent(pubRevMatch[1]));
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(data));
+    return true;
+  }
+
+  if (req.method === "POST" && pathname === "/api/customer/reviews") {
+    const customer = getAuthenticatedCustomer(req);
+    if (!customer) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (!requireCsrf(req, customer)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const created = await adminService.submitVerifiedReview({
+        customerId: customer.sub,
+        orderItemId: body.orderItemId,
+        productId: body.productId,
+        rating: body.rating,
+        comment: body.comment,
+      });
+      res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(created));
+    } catch (err) {
+      res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "REVIEW_ERROR", message: err.message }));
+    }
+    return true;
+  }
+
+  // 2. Admin Dashboard API
+  if (req.method === "GET" && pathname === "/api/admin/dashboard") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    try {
+      const data = await adminService.getDashboard({ actorStaff: actor });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+    }
+    return true;
+  }
+
+  // 3. Staff & Role Management APIs
+  if (req.method === "GET" && pathname === "/api/admin/roles") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    try {
+      const data = adminService.getRolePermissionMatrix({ actorStaff: actor });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+    }
+    return true;
+  }
+
+  if (pathname === "/api/admin/staff") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (req.method === "GET") {
+      try {
+        const data = await adminService.listStaff({ actorStaff: actor, q: url.searchParams.get("q") || null });
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify(data));
+      } catch (err) {
+        res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+      }
+      return true;
+    }
+    if (req.method === "POST") {
+      if (!requireCsrf(req, actor)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+        return true;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const created = await adminService.createStaff({
+          actorStaff: actor,
+          email: body.email,
+          fullName: body.fullName,
+          password: body.password,
+          roles: body.roles,
+        });
+        res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify(created));
+      } catch (err) {
+        res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "STAFF_ERROR", message: err.message }));
+      }
+      return true;
+    }
+  }
+
+  const staffMutMatch = pathname.match(/^\/api\/admin\/staff\/([^/]+)\/(roles|status)$/);
+  if (req.method === "PATCH" && staffMutMatch) {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (!requireCsrf(req, actor)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+      return true;
+    }
+    try {
+      const targetStaffId = decodeURIComponent(staffMutMatch[1]);
+      const action = staffMutMatch[2];
+      const body = await readJsonBody(req);
+      const result =
+        action === "roles"
+          ? await adminService.updateStaffRoles({ actorStaff: actor, targetStaffId, roles: body.roles })
+          : await adminService.toggleStaffActive({ actorStaff: actor, targetStaffId, isActive: body.isActive });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(result));
+    } catch (err) {
+      res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "STAFF_ERROR", message: err.message }));
+    }
+    return true;
+  }
+
+  // 4. Customer Directory APIs
+  if (req.method === "GET" && pathname === "/api/admin/customers") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    try {
+      const data = await adminService.listCustomers({ actorStaff: actor, q: url.searchParams.get("q") || null });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+    }
+    return true;
+  }
+
+  const custDetailMatch = pathname.match(/^\/api\/admin\/customers\/([^/]+)$/);
+  if (req.method === "GET" && custDetailMatch) {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    try {
+      const data = await adminService.getCustomerDetail({
+        actorStaff: actor,
+        customerId: decodeURIComponent(custDetailMatch[1]),
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "CUSTOMER_ERROR", message: err.message }));
+    }
+    return true;
+  }
+
+  // 5. Admin Review Moderation APIs
+  if (req.method === "GET" && pathname === "/api/admin/reviews") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    try {
+      const data = await adminService.listAdminReviews({ actorStaff: actor, status: url.searchParams.get("status") || null });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+    }
+    return true;
+  }
+
+  const modRevMatch = pathname.match(/^\/api\/admin\/reviews\/([^/]+)\/moderate$/);
+  if (req.method === "POST" && modRevMatch) {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (!requireCsrf(req, actor)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const data = await adminService.moderateReview({
+        actorStaff: actor,
+        reviewId: decodeURIComponent(modRevMatch[1]),
+        status: body.status,
+        reason: body.reason || "",
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "MODERATION_ERROR", message: err.message }));
+    }
+    return true;
+  }
+
+  // 6. Bilingual CMS APIs
+  if (pathname === "/api/admin/cms/pages") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (req.method === "GET") {
+      try {
+        const data = await adminService.listCmsPages({ actorStaff: actor });
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify(data));
+      } catch (err) {
+        res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+      }
+      return true;
+    }
+    if (req.method === "POST") {
+      if (!requireCsrf(req, actor)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+        return true;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const data = await adminService.saveCmsDraft({ actorStaff: actor, ...body });
+        res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify(data));
+      } catch (err) {
+        res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "CMS_ERROR", message: err.message }));
+      }
+      return true;
+    }
+  }
+
+  const cmsActionMatch = pathname.match(/^\/api\/admin\/cms\/pages\/([^/]+)\/(publish|restore)$/);
+  if (req.method === "POST" && cmsActionMatch) {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (!requireCsrf(req, actor)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+      return true;
+    }
+    try {
+      const pageId = decodeURIComponent(cmsActionMatch[1]);
+      const action = cmsActionMatch[2];
+      const body = await readJsonBody(req);
+      const data =
+        action === "publish"
+          ? await adminService.publishCmsPage({ actorStaff: actor, pageId, legalApproved: body.legalApproved })
+          : await adminService.restoreCmsRevision({ actorStaff: actor, pageId, version: body.version });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "CMS_ERROR", message: err.message }));
+    }
+    return true;
+  }
+
+  // 7. Internal Reports (All 8 PRD Report Types) & Formula-Safe CSV Export
+  const reportMatch = pathname.match(/^\/api\/admin\/reports\/(sales|products|inventory|orders|delivery|customers|payments|cod)(\.csv)?$/);
+  if (req.method === "GET" && reportMatch) {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    try {
+      const reportType = reportMatch[1];
+      const isCsv = Boolean(reportMatch[2]);
+      const filters = {
+        actorStaff: actor,
+        reportType,
+        dateFrom: url.searchParams.get("dateFrom") || null,
+        dateTo: url.searchParams.get("dateTo") || null,
+        status: url.searchParams.get("status") || null,
+        limit: Number(url.searchParams.get("limit") || (isCsv ? 1000 : 200)),
+        offset: Number(url.searchParams.get("offset") || 0),
+      };
+      if (isCsv) {
+        const csv = await adminService.exportReportCsv(filters);
+        res.writeHead(200, {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="afaf-${reportType}-report.csv"`,
+        });
+        res.end(csv);
+      } else {
+        const report = await adminService.getReport(filters);
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify(report));
+      }
+    } catch (err) {
+      res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+    }
+    return true;
+  }
+
+  // 8. Append-Only Audit Log Viewer (Strictly Read-Only — No PATCH/DELETE!)
+  if (pathname === "/api/admin/audit-logs") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (req.method !== "GET") {
+      res.writeHead(405, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "AUDIT_LOG_IMMUTABLE", message: "Audit logs are strictly append-only" }));
+      return true;
+    }
+    try {
+      const data = await adminService.listAuditLogs({
+        actorStaff: actor,
+        action: url.searchParams.get("action") || null,
+        entityType: url.searchParams.get("entityType") || null,
+        actorStaffId: url.searchParams.get("actorStaffId") || null,
+        outcome: url.searchParams.get("outcome") || null,
+        correlationId: url.searchParams.get("correlationId") || null,
+        limit: Number(url.searchParams.get("limit") || 50),
+        offset: Number(url.searchParams.get("offset") || 0),
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+    }
+    return true;
+  }
+
+  // 9. Centralized Operational Settings
+  if (req.method === "GET" && pathname === "/api/admin/settings") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    try {
+      const data = await adminService.listSettings({ actorStaff: actor });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "FORBIDDEN", message: err.message }));
+    }
+    return true;
+  }
+
+  const settingKeyMatch = pathname.match(/^\/api\/admin\/settings\/([a-z0-9_]+)$/);
+  if (req.method === "PUT" && settingKeyMatch) {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (!requireCsrf(req, actor)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const data = await adminService.updateSetting({
+        actorStaff: actor,
+        key: settingKeyMatch[1],
+        value: body.value,
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(data));
+    } catch (err) {
+      res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code || "SETTINGS_ERROR", message: err.message }));
+    }
+    return true;
+  }
+
+  // 10. Bilingual Admin Back-Office HTML Views (/admin/dashboard, /admin/reviews, /admin/cms, /admin/reports, /admin/audit-log, /admin/users, /admin/settings)
+  if (req.method === "GET" && pathname === "/admin/dashboard") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "ADMIN_AUTH_REQUIRED" }));
+      return true;
+    }
+    const loc = resolveLocale(url.searchParams.get("locale"));
+    const dash = await adminService.getDashboard({ actorStaff: actor });
+    const contentHtml = `
+      <div class="kpi-grid">
+        <div class="kpi"><small>${loc === "ar" ? "إجمالي الطلبات" : "Commandes totales"}</small><strong>${dash.orders.total}</strong></div>
+        <div class="kpi"><small>${loc === "ar" ? "بانتظار تأكيد COD" : "COD à confirmer"}</small><strong>${dash.orders.awaitingCodConfirmation}</strong></div>
+        <div class="kpi"><small>${loc === "ar" ? "المدفوعات الإلكترونية الموثقة" : "Paiements en ligne vérifiés"}</small><strong>${escapeHtml(formatDzdFromCentimes(dash.revenueAndPayments.verifiedOnlinePaidCentimes, loc))}</strong></div>
+        <div class="kpi"><small>${loc === "ar" ? "تقييمات بانتظار المراجعة" : "Avis en attente"}</small><strong>${dash.customersAndReviews.pendingReviews}</strong></div>
+      </div>
+      <div class="surface-card">
+        <h3>${loc === "ar" ? "حالة التكاملات والاعتمادات الخارجية" : "État des intégrations externes"}</h3>
+        <ul>${dash.alerts.blockedIntegrations.map((b) => `<li><span class="status-pill">${escapeHtml(b)}</span></li>`).join("")}</ul>
+      </div>`;
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(renderAdminShell({ locale: loc, activeNav: "dashboard", title: loc === "ar" ? "لوحة المؤشرات" : "Tableau de bord", actor, contentHtml }));
+    return true;
+  }
+
+  return false;
+}
