@@ -17,14 +17,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20 LTS
+      - name: Setup Node.js 24 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
-      - name: Install dependencies (frozen lockfile when present)
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit; fi
+      - name: Install dependencies (frozen lockfile)
+        run: npm ci
 
       - name: ESLint (zero warnings)
         run: npx eslint --max-warnings=0 --ext .mjs src api tests && npm run build:vercel
@@ -32,15 +31,15 @@ jobs:
       - name: Run full Node.js regression suite & SQLite parity check
         run: npm run test:all
 
-      - name: Dependency vulnerability audit (report high/critical)
-        run: npm audit --audit-level=high || true
+      - name: Dependency vulnerability audit (fail on high/critical)
+        run: npm audit --audit-level=high
 
-  postgresql-16-validation:
-    name: PostgreSQL 16 Migrations, Rollback, Concurrency & Backup/Restore
+  postgresql-17-validation:
+    name: PostgreSQL 17 Migrations, Rollback, Concurrency & Backup/Restore
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: afaf_ci
           POSTGRES_PASSWORD: afaf_ci_disposable_password
@@ -58,15 +57,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20 LTS
+      - name: Setup Node.js 24 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
-      - name: Install PostgreSQL client & pg driver
+      - name: Install PostgreSQL 17 client & dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y postgresql-client
-          npm install --no-save pg
+          sudo apt-get update && sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          npm ci
 
       - name: Validate migrations 0001-0007, trigger immutability & reverse rollback
         run: bash scripts/pg-validate-migrations.sh
@@ -83,7 +84,7 @@ jobs:
 
   package-release-artifact:
     name: Package Verified Release Artifact
-    needs: [lint-test-and-security, postgresql-16-validation]
+    needs: [lint-test-and-security, postgresql-17-validation]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -96,44 +97,3 @@ jobs:
           name: afaf-el-asli-release-${{ github.sha }}
           path: afaf-el-asli-release-${{ github.sha }}.tar.gz
           retention-days: 14
-
-  deploy-vercel-staging:
-    name: Deploy to Vercel Staging (After All Checks Pass)
-    needs: [lint-test-and-security, postgresql-16-validation, package-release-artifact]
-    if: github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment:
-      name: staging
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Setup Node.js 20 LTS
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Verify Vercel build contract
-        run: npm run build:vercel
-      - name: Deploy to Vercel Staging (Preview/Staging target, NEVER Production)
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "SKIP: VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID secrets must be configured in GitHub Environment 'staging'."
-            exit 0
-          fi
-          npx --yes vercel@latest pull --yes --environment=preview --token="$VERCEL_TOKEN"
-          npx --yes vercel@latest build --token="$VERCEL_TOKEN"
-          npx --yes vercel@latest deploy --prebuilt --token="$VERCEL_TOKEN"
-
-  deploy-production:
-    name: Deploy to Production (Protected Manual Approval Required)
-    needs: [deploy-vercel-staging]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-    steps:
-      - name: Production gate notice
-        run: echo "Production deployment requires manual approval, verified PostgreSQL staging run, and closed business/legal blockers (see docs/BUSINESS_BLOCKER_REGISTER.md)."

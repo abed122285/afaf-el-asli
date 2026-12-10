@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "AFAF EL ASLI (\u0639\u0641\u0627\u0641 \u0627\u0644\u0623\u0635\u0644\u064a) \u2014 Bilingual (AR RTL / FR LTR) B2C Modest Fashion E-Commerce Platform for Algeria",
+  "description": "AFAF EL ASLI (عفاف الأصلي) — Bilingual (AR RTL / FR LTR) B2C Modest Fashion E-Commerce Platform for Algeria",
   "engines": {
-    "node": ">=18.18.0"
+    "node": "24.x"
   },
   "scripts": {
     "dev:sandbox": "node src/server/start.mjs",
@@ -24,19 +24,19 @@
     "db:migrate:pg": "node scripts/pg-migrate.mjs"
   },
   "dependencies": {
-    "drizzle-orm": "^0.36.4",
-    "next": "^15.1.0",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.5.1",
     "pg": "^8.13.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/pg": "^8.11.10",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "drizzle-kit": "^0.28.1",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.16.0",
     "eslint-config-next": "^15.1.0",
     "prettier": "^3.4.2",

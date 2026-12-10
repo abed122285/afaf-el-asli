@@ -37,11 +37,15 @@ async function main() {
   const shipmentId = randomUUID();
 
   try {
-    // Seed isolated disposable test entities
-    await pool.query("INSERT INTO categories (id, slug) VALUES ($1, $2)", [catId, `abayas-${catId.slice(0, 6)}`]);
+    // Seed isolated disposable test entities (using valid CHECK-constrained slug 'abayas')
+    const catRes = await pool.query(
+      "INSERT INTO categories (id, slug) VALUES ($1, 'abayas') ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id",
+      [catId],
+    );
+    const actualCatId = catRes.rows[0].id;
     await pool.query(
       "INSERT INTO products (id, category_id, slug, status, base_price_centimes) VALUES ($1, $2, $3, 'PUBLISHED', 1200000)",
-      [prodId, catId, `pg-conc-abaya-${prodId.slice(0, 6)}`],
+      [prodId, actualCatId, `pg-conc-abaya-${prodId.slice(0, 8)}`],
     );
     await pool.query(
       "INSERT INTO product_variants (id, product_id, sku, color_code, color_name_ar, color_name_fr, abaya_size) VALUES ($1, $2, $3, 'bordeaux', 'خمري', 'Bordeaux', 44)",
@@ -63,11 +67,23 @@ async function main() {
           return "INSUFFICIENT_STOCK";
         }
         await client.query(
-          "INSERT INTO orders (id, public_reference, order_status, payment_method, payment_status, subtotal_centimes, delivery_fee_centimes, total_centimes, idempotency_key) VALUES ($1, $2, 'PENDING_CONFIRMATION', 'COD', 'UNPAID', 1200000, 50000, 1250000, $3)",
-          [orderId, `AFAF-PG-${orderId.slice(0, 8)}`, `ord-idem-shared-${idx}`],
+          `INSERT INTO orders (
+            id, public_reference, idempotency_key, locale, payment_method, order_status, payment_status,
+            subtotal_centimes, delivery_fee_centimes, total_centimes,
+            customer_name_snapshot, customer_phone_snapshot, wilaya_code_snapshot,
+            commune_snapshot, address_snapshot, delivery_service_type,
+            cgv_accepted_version, cgv_accepted_at
+          ) VALUES (
+            $1, $2, $3, 'ar', 'COD', 'PENDING_CONFIRMATION', 'UNPAID',
+            1200000, 50000, 1250000,
+            'عميلة اختبار', '+213550000001', '16',
+            'الجزائر الوسطى', 'شارع اختبار 1', 'HOME',
+            'v1.0', NOW()
+          )`,
+          [orderId, `AFAF-PG-${orderId.slice(0, 8)}`, `ord-idem-${orderId}-${idx}`],
         );
         await client.query(
-          "INSERT INTO stock_reservations (id, variant_id, order_id, quantity, status, idempotency_key) VALUES ($1, $2, $3, 1, 'ACTIVE', $4)",
+          "INSERT INTO stock_reservations (id, variant_id, order_id, quantity, status, expires_at, idempotency_key) VALUES ($1, $2, $3, 1, 'ACTIVE', NOW() + INTERVAL '30 minutes', $4)",
           [randomUUID(), varId, orderId, `res-idem-${orderId}`],
         );
         await client.query("COMMIT");
@@ -90,7 +106,19 @@ async function main() {
       [1, 2, 3].map(async (i) => {
         try {
           await pool.query(
-            "INSERT INTO orders (id, public_reference, order_status, payment_method, payment_status, subtotal_centimes, delivery_fee_centimes, total_centimes, idempotency_key) VALUES ($1, $2, 'PENDING_CONFIRMATION', 'COD', 'UNPAID', 1200000, 50000, 1250000, $3)",
+            `INSERT INTO orders (
+              id, public_reference, idempotency_key, locale, payment_method, order_status, payment_status,
+              subtotal_centimes, delivery_fee_centimes, total_centimes,
+              customer_name_snapshot, customer_phone_snapshot, wilaya_code_snapshot,
+              commune_snapshot, address_snapshot, delivery_service_type,
+              cgv_accepted_version, cgv_accepted_at
+            ) VALUES (
+              $1, $2, $3, 'ar', 'COD', 'PENDING_CONFIRMATION', 'UNPAID',
+              1200000, 50000, 1250000,
+              'عميلة اختبار', '+213550000001', '16',
+              'الجزائر الوسطى', 'شارع اختبار 1', 'HOME',
+              'v1.0', NOW()
+            )`,
             [randomUUID(), `AFAF-DUP-${i}-${randomUUID().slice(0, 6)}`, dupCheckoutKey],
           );
           return "INSERTED";
@@ -143,7 +171,7 @@ async function main() {
     // 6. Shipment creation idempotency + 8. Duplicate courier webhook handling
     await pool.query("INSERT INTO delivery_providers (id, code, name, is_active) VALUES ($1, $2, 'PG Test Courier', true)", [
       providerId,
-      `pg-courier-${providerId.slice(0, 6)}`,
+      `pg-courier-${providerId.slice(0, 8)}`,
     ]);
     const shipIdem = `ship-idem-${randomUUID()}`;
     const shipRes = await Promise.all(
@@ -168,7 +196,7 @@ async function main() {
       [1, 2, 3].map(async () => {
         try {
           await pool.query(
-            "INSERT INTO shipment_tracking_events (id, shipment_id, normalized_status, source, provider_event_id, occurred_at) VALUES ($1, $2, 'IN_TRANSIT', 'WEBHOOK', $3, NOW())",
+            "INSERT INTO shipment_tracking_events (id, shipment_id, provider_code, provider_event_id, source, normalized_status, event_occurred_at) VALUES ($1, $2, 'test_pg', $3, 'WEBHOOK', 'IN_TRANSIT', NOW())",
             [randomUUID(), winnerShipId, courierEvtId],
           );
           return "RECORDED";
@@ -183,7 +211,7 @@ async function main() {
     // 7. Concurrent outbox worker claim using FOR UPDATE SKIP LOCKED
     const notifId = randomUUID();
     await pool.query(
-      "INSERT INTO notifications (id, event_type, channel, locale, recipient, template_key, status, idempotency_key) VALUES ($1, 'ORDER_CREATED', 'EMAIL', 'ar', 'test@afaf.local', 'order_created', 'QUEUED', $2)",
+      "INSERT INTO notifications (id, channel, category, template_code, locale, recipient, status, idempotency_key) VALUES ($1, 'EMAIL', 'TRANSACTIONAL', 'order_created', 'ar', 'test@afaf.local', 'QUEUED', $2)",
       [notifId, `pg-outbox-${notifId}`],
     );
     const claimRes = await Promise.all(
@@ -193,7 +221,7 @@ async function main() {
           await client.query("BEGIN");
           const sel = await client.query("SELECT id FROM notifications WHERE id = $1 AND status = 'QUEUED' FOR UPDATE SKIP LOCKED", [notifId]);
           if (sel.rowCount === 1) {
-            await client.query("UPDATE notifications SET status = 'PROCESSING' WHERE id = $1", [notifId]);
+            await client.query("UPDATE notifications SET status = 'SENDING' WHERE id = $1", [notifId]);
             await client.query("COMMIT");
             return "CLAIMED";
           }
@@ -213,7 +241,7 @@ async function main() {
         try {
           await client.query("BEGIN");
           const rel = await client.query(
-            "UPDATE stock_reservations SET status = 'RELEASED', released_at = NOW() WHERE order_id = $1 AND status = 'ACTIVE' RETURNING variant_id, quantity",
+            "UPDATE stock_reservations SET status = 'RELEASED' WHERE order_id = $1 AND status = 'ACTIVE' RETURNING variant_id, quantity",
             [orderId],
           );
           if (rel.rowCount === 1) {
@@ -241,8 +269,8 @@ async function main() {
     await Promise.all(
       auditIds.map((aid) =>
         pool.query(
-          "INSERT INTO audit_logs (id, actor_type, action, entity_type, entity_id, outcome) VALUES ($1, 'SYSTEM', 'PG_CONC_AUDIT', 'audit_logs', $1, 'SUCCESS')",
-          [aid],
+          "INSERT INTO audit_logs (id, actor_type, action, entity_type, entity_id, outcome) VALUES ($1, 'SYSTEM', 'PG_CONC_AUDIT', 'audit_logs', $2, 'SUCCESS')",
+          [aid, aid],
         ),
       ),
     );

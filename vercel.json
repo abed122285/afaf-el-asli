@@ -31,7 +31,7 @@
   "crons": [
     {
       "path": "/api/cron/outbox",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 3 * * *"
     }
   ],
   "headers": [
