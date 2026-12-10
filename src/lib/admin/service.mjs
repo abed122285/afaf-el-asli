@@ -387,7 +387,7 @@ export class AdminBackOfficeService {
   }
 
   async getSystemReadiness() {
-    await this.ensureInitialized();
+    await this.db.init();
     return this.db.run("system_readiness_check");
   }
 
