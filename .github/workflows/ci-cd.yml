@@ -89,11 +89,53 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Build release archive
-        run: tar --exclude='.git' --exclude='node_modules' -czf afaf-el-asli-release-${{ github.sha }}.tar.gz .
+
+      - name: Build and verify release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE_NAME="afaf-el-asli-release-${GITHUB_SHA}.tar.gz"
+          ARCHIVE_PATH="${RUNNER_TEMP}/${ARCHIVE_NAME}"
+          CHECKSUM_NAME="${ARCHIVE_NAME}.sha256"
+          PREFIX="afaf-el-asli-release-${GITHUB_SHA}/"
+
+          git archive --format=tar.gz --prefix="${PREFIX}" --output="${ARCHIVE_PATH}" HEAD
+
+          (
+            cd "${RUNNER_TEMP}"
+            sha256sum "${ARCHIVE_NAME}" > "${CHECKSUM_NAME}"
+            sha256sum -c "${CHECKSUM_NAME}"
+          )
+
+          ARCHIVE_LIST=$(tar -tzf "${ARCHIVE_PATH}")
+          for required in \
+            "${PREFIX}package.json" \
+            "${PREFIX}package-lock.json" \
+            "${PREFIX}vercel.json" \
+            "${PREFIX}eslint.config.mjs" \
+            "${PREFIX}api/index.mjs" \
+            "${PREFIX}api/cron/outbox.mjs" \
+            "${PREFIX}src/server/app.mjs" \
+            "${PREFIX}db/migrations/0001_initial_schema.sql" \
+            "${PREFIX}public/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png"; do
+            if ! grep -Fxq "${required}" <<< "${ARCHIVE_LIST}"; then
+              echo "ERROR: Missing required file in release archive: ${required}" >&2
+              exit 1
+            fi
+          done
+
+          if grep -Eq "^${PREFIX}(\\.git/|node_modules/|\\.env($|\\.(local|staging|production)$))" <<< "${ARCHIVE_LIST}"; then
+            echo "ERROR: Forbidden file or directory detected in release archive." >&2
+            exit 1
+          fi
+
+          echo "PASS: Verified release archive ${ARCHIVE_NAME} ($(wc -l <<< "${ARCHIVE_LIST}") entries)."
+
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
         with:
           name: afaf-el-asli-release-${{ github.sha }}
-          path: afaf-el-asli-release-${{ github.sha }}.tar.gz
+          path: |
+            ${{ runner.temp }}/afaf-el-asli-release-${{ github.sha }}.tar.gz
+            ${{ runner.temp }}/afaf-el-asli-release-${{ github.sha }}.tar.gz.sha256
           retention-days: 14
