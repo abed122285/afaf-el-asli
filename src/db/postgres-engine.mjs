@@ -18,16 +18,38 @@ export class PgEngineError extends Error {
   }
 }
 
+function resolveSslCaCert(env = process.env) {
+  if (env.PG_SSL_CA_CERT_BASE64 && env.PG_SSL_CA_CERT_BASE64.trim()) {
+    return Buffer.from(env.PG_SSL_CA_CERT_BASE64.trim(), "base64").toString("utf8");
+  }
+  if (env.PG_SSL_CA_CERT && env.PG_SSL_CA_CERT.trim()) {
+    return env.PG_SSL_CA_CERT.replace(/\\n/g, "\n");
+  }
+  return undefined;
+}
+
 function getPoolConfig(databaseUrl) {
   const rejectUnauthorized = String(process.env.PG_SSL_REJECT_UNAUTHORIZED || "true").toLowerCase() !== "false";
   const isLocal = /localhost|127\.0\.0\.1/.test(databaseUrl);
+  const ca = resolveSslCaCert(process.env);
+  let connectionString = databaseUrl;
+  if (!isLocal && ca) {
+    try {
+      const parsed = new URL(databaseUrl);
+      parsed.searchParams.delete("sslmode");
+      connectionString = parsed.toString();
+    } catch {
+      connectionString = databaseUrl;
+    }
+  }
+  const ssl = isLocal ? false : ca ? { rejectUnauthorized, ca } : { rejectUnauthorized };
   return {
-    connectionString: databaseUrl,
+    connectionString,
     max: Math.min(Number(process.env.PG_POOL_MAX || 5), 10),
     idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 30000),
     connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 5000),
     statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS || 10000),
-    ssl: isLocal ? false : { rejectUnauthorized },
+    ssl,
   };
 }
 

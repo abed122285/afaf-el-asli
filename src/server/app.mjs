@@ -36,6 +36,7 @@ import { ShipmentTrackingService } from "../lib/shipping/service.mjs";
 import { NotificationOutboxService } from "../lib/notifications/service.mjs";
 import { handlePhase6Routes } from "./phase6-routes.mjs";
 import { AdminBackOfficeService } from "../lib/admin/service.mjs";
+import { createStructuredLogger } from "../lib/observability/logger.mjs";
 import { handlePhase7Routes } from "./phase7-routes.mjs";
 import { applySecurityHeaders } from "../lib/security/headers.mjs";
 
@@ -408,7 +409,18 @@ export function createRequestHandler({
         const readiness = await admService.getSystemReadiness();
         res.writeHead(readiness.ready ? 200 : 503, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ ...readiness, version: process.env.APP_VERSION || "0.8.0", correlationId }));
-      } catch {
+      } catch (err) {
+        const readinessLogger = createStructuredLogger({ service: "afaf-el-asli-readiness" });
+        const rawMsg = String(err?.message || "Unknown readiness failure");
+        const safeMsg = rawMsg.replace(/postgres(?:ql)?:\/\/[^@\s]+@/gi, "postgresql://[REDACTED]@");
+        readinessLogger.error("READINESS_CHECK_FAILED", {
+          correlationId,
+          code: err?.code || "UNKNOWN",
+          errno: err?.errno || null,
+          syscall: err?.syscall || null,
+          severity: err?.severity || null,
+          message: safeMsg,
+        });
         res.writeHead(503, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ ready: false, error: "READINESS_CHECK_FAILED", correlationId }));
       }
