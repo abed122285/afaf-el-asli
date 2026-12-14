@@ -1,0 +1,17 @@
+# AFAF EL ASLI — سجل تقدم خارطة التطوير (Roadmap Progress)
+
+- **آخر تحديث:** 13 ديسمبر 2026
+- **الفرع النشط:** `staging`
+- **حالة بيئة التجربة (`Staging`):** `GO` (جميع المخرجات الهندسية للمراحل 0–7 مكتملة ومحقّقة بالكامل: `58/58` اختباراً ناجحاً، `typecheck` بصفر أخطاء، `build:vercel` ناجح).
+- **حالة الإنتاج (`Production`):** `NO-GO` مؤقتاً بانتظار استكمال الاعتمادات التجارية والقانونية والتشغيلية الخارجية الموثقة في `docs/FINAL_DELIVERY_SUMMARY.md` و`docs/BUSINESS_BLOCKER_REGISTER.md`.
+
+| المرحلة | الوصف | الحالة | المخرجات المعتمدة / الجاهزة |
+|---|---|---|---|
+| **المرحلة 0 (Sprint 0)** | التدقيق وتثبيت بيئة Staging (Vercel + Supabase PostgreSQL 17 + TLS) | **مكتملة ومغلقة** | `docs/SPRINT_0_IMPLEMENTATION_REPORT.md` — `GET /api/ready = 200 OK` |
+| **المرحلة 1 (Design & UX)** | معمارية تجربة المستخدم (UX Architecture v1.1.1)، نظام التصميم `Atelier Wine v2.0`، والنماذج عالية الدقة (10 Storefront + 14 Admin + معاينة 360° + رفع صور متعدد) | **مكتملة ومعتمدة** | `docs/ux/AFAF_EL_ASLI_UX_ARCHITECTURE.md`, `docs/design-system/AFAF_EL_ASLI_DESIGN_SYSTEM.md`, `src/design-system/atelier-wine-v2.css`, `docs/ui-prototype/` |
+| **المرحلة 2 (Backend Core)** | المنظومة الخلفية الأساسية — نقل جميع أوامر SQLite (72 أمراً) إلى PostgreSQL 16+ مع قفل التزامن `FOR UPDATE` و`SKIP LOCKED` | **مكتملة ومغلقة** | `src/db/postgres-engine.mjs`, `src/db/pg/*.mjs`, `tests/phase2_pg_handlers.test.mjs`, `docs/PHASE_2_POSTGRES_PORT_REPORT.md` |
+| **المرحلة 3 (Storefront SSR & Design Integration)** | واجهات المتجر ثنائية اللغة (`AR RTL` / `FR LTR`) بنظام `Atelier Wine v2.0` (`#64283E`)، كتالوج العباءات بمقاسات `40–52` والحجاب بدون مقاسات رقمية، عارض 360° (`data-viewer-360`)، والعميل التفاعلي `AtelierClient` | **مكتملة ومغلقة** | `src/server/views/storefront-views.mjs`, `src/design-system/atelier-wine-v2.css`, `public/assets/atelier-client.js` |
+| **المرحلة 4 (Commerce, Accounts & Tracking APIs)** | تسجيل العملاء بتحقق الهاتف الجزائري (`+213`)، السلة والمفضلة والدفع عند الاستلام (`COD`) حصرياً بعد إلغاء الدفع الإلكتروني، بوابة إعادة تعيين كلمة المرور المعطّلة بأمان (`503 PASSWORD_RESET_PROVIDER_DISABLED`)، وتتبع الطلبات المحمي بدون تسريب PII (`401 TRACKING_VERIFICATION_REQUIRED`) | **مكتملة ومغلقة** | `src/server/commerce-routes.mjs`, `src/server/phase4-routes.mjs`, `src/server/phase5-routes.mjs`, `src/server/phase6-routes.mjs` |
+| **المرحلة 5 (Admin Back-Office & RBAC)** | لوحة الإدارة ثنائية اللغة (10 شاشات SSR + `/admin/login`)، إدارة المنتجات والوسائط (`IMAGE`, `SEQ_360`, `data-media-dropzone`)، المخزون، العملاء، التقييمات، CMS، التقارير، الفريق والصلاحيات (6 أدوار RBAC)، الإعدادات، وسجل التدقيق | **مكتملة ومغلقة** | `src/server/views/admin-views.mjs`, `src/server/phase7-routes.mjs`, `src/lib/admin/service.mjs`, `src/lib/security/rbac.mjs` |
+| **المرحلة 6 (Security & QA Audit)** | اختبارات التكامل الشاملة E2E للمراحل 3–7، فحص رؤوس `CSP` و`CSRF` وحظر `javascript:` و`../`، عزل صلاحيات `OWNER_SUPER_ADMIN` مقابل `CUSTOMER_SUPPORT`، ومنع تسريب `passwordHash`/`scrypt$` | **مكتملة ومغلقة (`58/58` PASS)** | `tests/phase3_to_7_full_platform.test.mjs`, إصلاحات QA في `src/server/commerce-routes.mjs` و`src/server/phase7-routes.mjs` |
+| **المرحلة 7 (Final Launch Preparation)** | التحقق النهائي من البناء (`npm test`, `npm run typecheck`, `npm run build:vercel`)، وتوثيق التسليم النهائي وقائمة بوابات الإطلاق الإنتاجي | **مكتملة هندسياً (Staging `GO` / Production `NO-GO`)** | `docs/FINAL_DELIVERY_SUMMARY.md`, `docs/ROADMAP_PROGRESS.md`, `VERCEL_BUILD_CHECK_PASS` |

@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "brand": "AFAF EL ASLI",
+    "arabic_name": "عفاف الأصلي",
+    "system": "High-Fidelity UI Design System",
+    "version": "1.0",
+    "status": "Derived from approved identity and PRD decisions"
+  },
+  "color": {
+    "deep_bordeaux": "#64283E",
+    "soft_porcelain": "#F4EEE7",
+    "dusty_taupe": "#C5B2A7",
+    "dark_espresso": "#382B29",
+    "antique_gold": "#B18B56",
+    "champagne": "#E4D0AE",
+    "surface": "#FFFCF8",
+    "surface_alt": "#F8F3EE",
+    "border": "#E4DAD2",
+    "muted": "#81736B",
+    "success": "#536B4D",
+    "warning": "#946D2E",
+    "danger": "#9B4E4E"
+  },
+  "typography": {
+    "arabic": "'IBM Plex Sans Arabic','Noto Sans Arabic',Arial,sans-serif",
+    "latin_editorial": "'Cormorant Garamond',Georgia,serif",
+    "latin_functional": "'Inter',Arial,sans-serif",
+    "scale_px": {
+      "display": 64,
+      "h1": 48,
+      "h2": 36,
+      "h3": 26,
+      "h4": 20,
+      "body_lg": 18,
+      "body": 16,
+      "small": 14,
+      "caption": 12
+    },
+    "line_height": {
+      "display": 1.02,
+      "heading": 1.15,
+      "body": 1.7,
+      "compact": 1.35
+    },
+    "weights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600
+    }
+  },
+  "spacing": {
+    "unit": 4,
+    "scale_px": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      32,
+      40,
+      48,
+      64,
+      80,
+      96,
+      112
+    ]
+  },
+  "layout": {
+    "content_max_width": 1320,
+    "reading_max_width": 720,
+    "page_gutter_desktop": 64,
+    "page_gutter_mobile": 20,
+    "section_gap_desktop": 96,
+    "section_gap_mobile": 56
+  },
+  "radii": {
+    "xs": 2,
+    "sm": 4,
+    "md": 8,
+    "lg": 14,
+    "xl": 20,
+    "pill": 999
+  },
+  "shadow": {
+    "soft": "0 10px 30px rgba(56,43,41,.07)",
+    "medium": "0 18px 48px rgba(56,43,41,.12)",
+    "focus": "0 0 0 3px rgba(177,139,86,.22)"
+  },
+  "gradients": {
+    "wine_fabric": "linear-gradient(125deg,#64283E 0%,#8A5265 48%,#C5B2A7 100%)",
+    "wine_champagne": "linear-gradient(125deg,#64283E 0%,#8A5265 54%,#E4D0AE 100%)",
+    "porcelain_warm": "linear-gradient(135deg,#F4EEE7 0%,#E9DCD2 55%,#C5B2A7 100%)",
+    "espresso_wine": "linear-gradient(125deg,#382B29 0%,#64283E 100%)"
+  },
+  "motion": {
+    "fast_ms": 140,
+    "base_ms": 220,
+    "slow_ms": 420,
+    "easing": "cubic-bezier(.2,.7,.2,1)"
+  },
+  "breakpoints": {
+    "mobile_max": 640,
+    "tablet_max": 960,
+    "desktop_min": 961
+  }
+}

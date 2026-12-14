@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-icon-mode="3d" data-motion="normal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AFAF EL ASLI — Atelier Wine Design System & 3D/SVG Iconography</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Hallmark Floor: Atelier Wine (#64283E / #F4EEE7 / #382B29 / #B18B56 / #E4D0AE) | WCAG AA/AAA Verified | GPU Motion Only | Zero Emoji Icons */
+    :root {
+      --afa-wine: #64283E;
+      --afa-wine-hover: #511E31;
+      --afa-porcelain: #F4EEE7;
+      --afa-taupe: #C5B2A7;
+      --afa-espresso: #382B29;
+      --afa-gold: #B18B56;
+      --afa-gold-text: #7D5E32;
+      --afa-champagne: #E4D0AE;
+      --afa-surface: #FFFCF8;
+      --afa-surface-alt: #F8F3EE;
+      --afa-border: #E4DAD2;
+      --afa-muted: #6A5D56;
+      --afa-success: #3F573A;
+      --afa-success-bg: #EDF3EC;
+      --afa-warning: #7C581E;
+      --afa-warning-bg: #FBF4E6;
+      --afa-danger: #8C3B3B;
+      --afa-danger-bg: #F9ECEC;
+      --afa-gated: #5F524C;
+      --afa-gated-bg: #EFE9E3;
+
+      --afa-font-ar: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', Arial, sans-serif;
+      --afa-font-editorial: 'Cormorant Garamond', Georgia, serif;
+      --afa-font-ui: 'Inter', Arial, sans-serif;
+
+      --afa-radius-sm: 4px;
+      --afa-radius-md: 8px;
+      --afa-radius-lg: 14px;
+      --afa-radius-xl: 20px;
+      --afa-radius-pill: 999px;
+
+      --afa-shadow-soft: 0 8px 24px rgba(56, 43, 41, 0.06);
+      --afa-shadow-md: 0 16px 40px rgba(56, 43, 41, 0.10);
+      --afa-shadow-focus: 0 0 0 3px rgba(177, 139, 86, 0.28);
+
+      --afa-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+      --afa-fast: 140ms;
+      --afa-base: 220ms;
+      --afa-slow: 360ms;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; }
+    body {
+      background: var(--afa-porcelain);
+      color: var(--afa-espresso);
+      font-family: var(--afa-font-ar);
+      font-size: 16px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+    html[dir="ltr"] body { font-family: var(--afa-font-ui); line-height: 1.6; }
+
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible {
+      outline: 2px solid var(--afa-gold);
+      outline-offset: 3px;
+      box-shadow: var(--afa-shadow-focus);
+    }
+
+    .tabular { font-family: var(--afa-font-ui); font-variant-numeric: tabular-nums; }
+    .editorial-serif { font-family: var(--afa-font-editorial); font-weight: 500; }
+    .container { width: min(100% - 40px, 1320px); margin-inline: auto; }
+
+    /* Top Control Bar */
+    .specimen-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(56, 43, 41, 0.96);
+      color: var(--afa-surface);
+      border-bottom: 1px solid rgba(228, 208, 174, 0.24);
+      backdrop-filter: blur(8px);
+    }
+    .specimen-bar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+    }
+    .brand-tag {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-monogram {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--afa-radius-md);
+      background: linear-gradient(135deg, #64283E 0%, #382B29 100%);
+      border: 1px solid rgba(228, 208, 174, 0.45);
+      display: grid;
+      place-items: center;
+      color: var(--afa-champagne);
+      font-family: var(--afa-font-editorial);
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .brand-tag-title { font-weight: 600; font-size: 15px; color: var(--afa-surface); }
+    .brand-tag-sub { font-size: 12px; color: var(--afa-champagne); }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ctrl-btn {
+      min-height: 40px;
+      padding: 6px 14px;
+      border-radius: var(--afa-radius-pill);
+      border: 1px solid rgba(228, 208, 174, 0.35);
+      background: rgba(255, 252, 248, 0.06);
+      color: var(--afa-surface);
+      font-size: 13px;
+      font-weight: 500;
+      transition: transform var(--afa-fast) var(--afa-ease), background-color var(--afa-fast) var(--afa-ease);
+    }
+    .ctrl-btn:hover { background: rgba(228, 208, 174, 0.16); transform: translateY(-1px); }
+    .ctrl-btn[aria-pressed="true"] {
+      background: var(--afa-champagne);
+      color: var(--afa-espresso);
+      border-color: var(--afa-champagne);
+    }
+
+    /* Hero Specimen */
+    .hero {
+      padding: 56px 0 40px;
+      border-bottom: 1px solid var(--afa-border);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+      gap: 32px;
+      align-items: center;
+    }
+    .hero h1 {
+      margin: 0 0 14px;
+      font-size: clamp(32px, 4.2vw, 52px);
+      line-height: 1.18;
+      color: var(--afa-wine);
+      font-weight: 600;
+    }
+    html[dir="ltr"] .hero h1 { font-family: var(--afa-font-editorial); font-weight: 500; }
+    .hero p { margin: 0; color: var(--afa-muted); max-width: 62ch; }
+    .hero-spec-panel {
+      background: linear-gradient(135deg, #64283E 0%, #4A1C2D 100%);
+      color: var(--afa-surface);
+      border-radius: var(--afa-radius-xl);
+      padding: 28px;
+      border: 1px solid rgba(228, 208, 174, 0.35);
+      box-shadow: var(--afa-shadow-md);
+    }
+    .hero-spec-panel h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      color: var(--afa-champagne);
+      font-weight: 600;
+    }
+    .spec-kv {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .spec-kv div {
+      background: rgba(255, 252, 248, 0.08);
+      border: 1px solid rgba(228, 208, 174, 0.2);
+      border-radius: var(--afa-radius-md);
+      padding: 10px 12px;
+    }
+    .spec-kv small { display: block; font-size: 11px; color: var(--afa-champagne); }
+    .spec-kv strong { font-size: 14px; color: var(--afa-surface); }
+
+    /* Sections */
+    section.block { padding: 48px 0; border-bottom: 1px solid var(--afa-border); }
+    .section-head { margin-bottom: 24px; }
+    .section-head h2 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      color: var(--afa-espresso);
+      font-weight: 600;
+    }
+    .section-head p { margin: 0; color: var(--afa-muted); font-size: 15px; }
+
+    /* Color Swatches */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 16px;
+    }
+    .swatch {
+      background: var(--afa-surface);
+      border: 1px solid var(--afa-border);
+      border-radius: var(--afa-radius-lg);
+      overflow: hidden;
+      box-shadow: var(--afa-shadow-soft);
+    }
+    .swatch-chip {
+      height: 84px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .swatch-body { padding: 12px 14px; }
+    .swatch-name { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+    .swatch-role { font-size: 12px; color: var(--afa-muted); margin-bottom: 8px; }
+    .wcag-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: var(--afa-radius-pill);
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--afa-success-bg);
+      color: var(--afa-success);
+    }
+    .wcag-pill.large { background: var(--afa-warning-bg); color: var(--afa-warning); }
+
+    /* Typography Specimen */
+    .type-list {
+      background: var(--afa-surface);
+      border: 1px solid var(--afa-border);
+      border-radius: var(--afa-radius-lg);
+      overflow: hidden;
+    }
+    .type-row {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 16px;
+      align-items: baseline;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--afa-border);
+    }
+    .type-row:last-child { border-bottom: none; }
+    .type-meta { font-size: 12px; color: var(--afa-muted); }
+
+    /* 3D / SVG Iconography Gallery */
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 16px;
+    }
+    .icon-card {
+      background: var(--afa-surface);
+      border: 1px solid var(--afa-border);
+      border-radius: var(--afa-radius-lg);
+      padding: 20px 16px;
+      text-align: center;
+      transition: transform var(--afa-base) var(--afa-ease), border-color var(--afa-base) var(--afa-ease);
+    }
+    .icon-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--afa-gold);
+    }
+    .icon-stage {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 12px;
+      border-radius: var(--afa-radius-lg);
+      background: linear-gradient(145deg, #FFFCF8 0%, #EFE6DC 100%);
+      border: 1px solid var(--afa-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 22px rgba(56, 43, 41, 0.08);
+      display: grid;
+      place-items: center;
+      perspective: 400px;
+    }
+    .icon-stage svg {
+      width: 38px;
+      height: 38px;
+      transition: transform var(--afa-base) var(--afa-ease);
+    }
+    .icon-card:hover .icon-stage svg {
+      transform: scale(1.06) rotateX(4deg) rotateY(-4deg);
+    }
+    .icon-title { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+    .icon-sub { font-size: 12px; color: var(--afa-muted); }
+
+    html[data-icon-mode="3d"] .svg-flat { display: none; }
+    html[data-icon-mode="flat"] .svg-3d { display: none; }
+    html[data-icon-mode="flat"] .icon-stage {
+      background: var(--afa-surface-alt);
+      box-shadow: none;
+    }
+
+    /* Components Grid */
+    .comp-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .panel {
+      background: var(--afa-surface);
+      border: 1px solid var(--afa-border);
+      border-radius: var(--afa-radius-lg);
+      padding: 24px;
+      box-shadow: var(--afa-shadow-soft);
+    }
+    .panel h3 {
+      margin: 0 0 16px;
+      font-size: 17px;
+      color: var(--afa-wine);
+      font-weight: 600;
+    }
+
+    /* Buttons */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: var(--afa-radius-md);
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform var(--afa-fast) var(--afa-ease), background-color var(--afa-fast) var(--afa-ease), border-color var(--afa-fast) var(--afa-ease);
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-primary { background: var(--afa-wine); color: var(--afa-surface); }
+    .btn-primary:hover:not(:disabled) { background: var(--afa-wine-hover); }
+    .btn-secondary { background: var(--afa-surface); border-color: var(--afa-wine); color: var(--afa-wine); }
+    .btn-secondary:hover:not(:disabled) { background: var(--afa-surface-alt); }
+    .btn-gold { background: transparent; border-color: var(--afa-gold); color: var(--afa-gold-text); }
+    .btn-danger { background: var(--afa-danger); color: var(--afa-surface); }
+    .btn:disabled { opacity: 0.46; cursor: not-allowed; }
+
+    /* Form Fields */
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .field input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--afa-radius-md);
+      border: 1px solid var(--afa-taupe);
+      background: var(--afa-surface);
+      font-size: 14px;
+    }
+    .field input.is-error { border-color: var(--afa-danger); background: var(--afa-danger-bg); }
+    .field .help { font-size: 12px; color: var(--afa-muted); margin-top: 4px; }
+    .field .err-msg { font-size: 12px; color: var(--afa-danger); font-weight: 500; margin-top: 4px; }
+
+    /* Variant Selectors (Abaya vs Hijab) */
+    .variant-box { margin-bottom: 18px; }
+    .size-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .size-chip {
+      min-width: 46px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--afa-radius-md);
+      border: 1px solid var(--afa-border);
+      background: var(--afa-surface);
+      font-weight: 600;
+      font-size: 14px;
+      transition: transform var(--afa-fast) var(--afa-ease), border-color var(--afa-fast) var(--afa-ease);
+    }
+    .size-chip[aria-pressed="true"] {
+      background: var(--afa-wine);
+      color: var(--afa-surface);
+      border-color: var(--afa-wine);
+    }
+    .size-chip:disabled {
+      opacity: 0.42;
+      text-decoration: line-through;
+      cursor: not-allowed;
+    }
+
+    /* Status Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: var(--afa-radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill-success { background: var(--afa-success-bg); color: var(--afa-success); }
+    .pill-warning { background: var(--afa-warning-bg); color: var(--afa-warning); }
+    .pill-danger { background: var(--afa-danger-bg); color: var(--afa-danger); }
+    .pill-gated { background: var(--afa-gated-bg); color: var(--afa-gated); }
+
+    /* Product Card Anatomy (No Fabricated Photos) */
+    .product-card-demo {
+      max-width: 300px;
+      background: var(--afa-surface);
+      border: 1px solid var(--afa-border);
+      border-radius: var(--afa-radius-lg);
+      overflow: hidden;
+    }
+    .product-frame {
+      aspect-ratio: 3 / 4;
+      background: linear-gradient(155deg, #F8F3EE 0%, #E9DDD2 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      border-bottom: 1px solid var(--afa-border);
+    }
+    .product-frame .badge-corner {
+      position: absolute;
+      top: 12px;
+      inset-inline-start: 12px;
+    }
+    .product-card-body { padding: 14px 16px; }
+
+    /* Admin Showcase */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--afa-surface);
+      border: 1px solid var(--afa-border);
+      border-radius: var(--afa-radius-lg);
+      padding: 16px;
+    }
+    .kpi-card small { display: block; font-size: 12px; color: var(--afa-muted); margin-bottom: 6px; }
+    .kpi-card strong { display: block; font-size: 26px; color: var(--afa-espresso); }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--afa-border); border-radius: var(--afa-radius-lg); background: var(--afa-surface); }
+    table.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.admin-table th {
+      text-align: start;
+      padding: 12px 14px;
+      background: var(--afa-surface-alt);
+      color: var(--afa-muted);
+      font-size: 12px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--afa-border);
+    }
+    table.admin-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--afa-border);
+    }
+    table.admin-table tr:last-child td { border-bottom: none; }
+
+    /* Reduced Motion Support */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+      .icon-card:hover .icon-stage svg { transform: none !important; }
+    }
+    html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+    html[data-motion="reduced"] .icon-card:hover .icon-stage svg { transform: none !important; }
+
+    @media (max-width: 900px) {
+      .hero-grid, .comp-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .type-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="specimen-bar">
+    <div class="container specimen-bar-inner">
+      <div class="brand-tag">
+        <div class="brand-monogram" aria-hidden="true">A</div>
+        <div>
+          <div class="brand-tag-title" data-ar="عفاف الأصلي — نظام التصميم Atelier Wine" data-fr="AFAF EL ASLI — Système de Design Atelier Wine">عفاف الأصلي — نظام التصميم Atelier Wine</div>
+          <div class="brand-tag-sub" data-ar="المرحلة 1 · المخرج الثاني (نسخة مرئية للمراجعة والاعتماد)" data-fr="Phase 1 · Livrable 2 (Spécimen visuel pour validation)">المرحلة 1 · المخرج الثاني (نسخة مرئية للمراجعة والاعتماد)</div>
+        </div>
+      </div>
+      <div class="controls" role="toolbar" aria-label="Design System Preview Controls">
+        <button type="button" class="ctrl-btn" id="btnDir" aria-pressed="false" data-ar="التبديل إلى الفرنسية (LTR)" data-fr="Passer en Arabe (RTL)">التبديل إلى الفرنسية (LTR)</button>
+        <button type="button" class="ctrl-btn" id="btnIcons" aria-pressed="true" data-ar="وضع الأيقونات: 3D فاخر" data-fr="Icônes : 3D Luxe">وضع الأيقونات: 3D فاخر</button>
+        <button type="button" class="ctrl-btn" id="btnMotion" aria-pressed="false" data-ar="تقليل الحركة: متوقف" data-fr="Mouvement réduit : Désactivé">تقليل الحركة: متوقف</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <h1 data-ar="نظام التصميم الموحّد لدار عفاف الأصلي" data-fr="Système de Design Atelier Wine">نظام التصميم الموحّد لدار عفاف الأصلي</h1>
+          <p data-ar="لغة بصرية هادئة وفاخرة (Quiet Luxury Couture) صُمّمت خصيصاً لمتجر العبايات والحجابات ولوحة الإدارة، مع تدقيق رياضي لتباين WCAG 2.1 AA/AAA ونظام أيقونات ثلاثي الأبعاد ببديل SVG خفيف." data-fr="Un langage visuel couture sobre conçu pour la boutique d'abayas et hijabs et le back-office, avec contraste WCAG 2.1 AA/AAA vérifié et iconographie 3D légère avec repli SVG.">لغة بصرية هادئة وفاخرة (Quiet Luxury Couture) صُمّمت خصيصاً لمتجر العبايات والحجابات ولوحة الإدارة، مع تدقيق رياضي لتباين WCAG 2.1 AA/AAA ونظام أيقونات ثلاثي الأبعاد ببديل SVG خفيف.</p>
+        </div>
+        <aside class="hero-spec-panel">
+          <h2 data-ar="مواصفات الاعتماد الهندسي" data-fr="Spécifications d'ingénierie">مواصفات الاعتماد الهندسي</h2>
+          <div class="spec-kv">
+            <div><small>WCAG 2.1</small><strong>AA / AAA</strong></div>
+            <div><small data-ar="الاتجاه واللغات" data-fr="Langues">الاتجاه واللغات</small><strong>AR RTL · FR LTR</strong></div>
+            <div><small data-ar="الأيقونات" data-fr="Iconographie">الأيقونات</small><strong>3D SVG + Flat</strong></div>
+            <div><small data-ar="حجم اللمس الأدنى" data-fr="Cible tactile">حجم اللمس الأدنى</small><strong class="tabular">44 × 44 px</strong></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 1. Colors -->
+    <section class="block">
+      <div class="section-head">
+        <h2 data-ar="1. لوحة الألوان المعتمدة وتباين WCAG" data-fr="1. Palette Atelier Wine & Contraste WCAG">1. لوحة الألوان المعتمدة وتباين WCAG</h2>
+        <p data-ar="جميع القيم مستمدة من هوية Atelier Wine مع ترقية تباين النصوص الثانوية والذهبية الصغيرة لاجتياز WCAG AA/AAA." data-fr="Toutes les valeurs dérivent d'Atelier Wine avec mise à niveau du contraste des textes secondaires et dorés.">جميع القيم مستمدة من هوية Atelier Wine مع ترقية تباين النصوص الثانوية والذهبية الصغيرة لاجتياز WCAG AA/AAA.</p>
+      </div>
+      <div class="swatch-grid">
+        <div class="swatch"><div class="swatch-chip" style="background:#64283E;color:#FFFCF8"><span>Deep Bordeaux</span><span class="tabular">#64283E</span></div><div class="swatch-body"><div class="swatch-name">--afa-wine</div><div class="swatch-role" data-ar="الأزرار الأساسية والتحديد النشط" data-fr="Boutons principaux & actif">الأزرار الأساسية والتحديد النشط</div><span class="wcag-pill tabular">AAA 10.72:1</span></div></div>
+        <div class="swatch"><div class="swatch-chip" style="background:#F4EEE7;color:#382B29;border-bottom:1px solid #E4DAD2"><span>Soft Porcelain</span><span class="tabular">#F4EEE7</span></div><div class="swatch-body"><div class="swatch-name">--afa-porcelain</div><div class="swatch-role" data-ar="خلفية الصفحات الدافئة" data-fr="Fond principal chaleureux">خلفية الصفحات الدافئة</div><span class="wcag-pill tabular">Canvas</span></div></div>
+        <div class="swatch"><div class="swatch-chip" style="background:#382B29;color:#FFFCF8"><span>Dark Espresso</span><span class="tabular">#382B29</span></div><div class="swatch-body"><div class="swatch-name">--afa-espresso</div><div class="swatch-role" data-ar="النصوص والعناوين الأساسية" data-fr="Texte & titres principaux">النصوص والعناوين الأساسية</div><span class="wcag-pill tabular">AAA 11.79:1</span></div></div>
+        <div class="swatch"><div class="swatch-chip" style="background:#B18B56;color:#382B29"><span>Antique Gold</span><span class="tabular">#B18B56</span></div><div class="swatch-body"><div class="swatch-name">--afa-gold</div><div class="swatch-role" data-ar="الحواف، Focus، وأيقونات 3D" data-fr="Bordures, focus, icônes 3D">الحواف، Focus، وأيقونات 3D</div><span class="wcag-pill large tabular">AA-Large 3.50:1</span></div></div>
+        <div class="swatch"><div class="swatch-chip" style="background:#7D5E32;color:#FFFCF8"><span>Accessible Gold Ink</span><span class="tabular">#7D5E32</span></div><div class="swatch-body"><div class="swatch-name">--afa-gold-text</div><div class="swatch-role" data-ar="النصوص الذهبية الصغيرة على الفاتح" data-fr="Texte doré lisible sur clair">النصوص الذهبية الصغيرة على الفاتح</div><span class="wcag-pill tabular">AA 5.83:1</span></div></div>
+        <div class="swatch"><div class="swatch-chip" style="background:#E4D0AE;color:#382B29"><span>Champagne</span><span class="tabular">#E4D0AE</span></div><div class="swatch-body"><div class="swatch-name">--afa-champagne</div><div class="swatch-role" data-ar="نصوص وشارات فوق الخمري" data-fr="Accents sur Bordeaux">نصوص وشارات فوق الخمري</div><span class="wcag-pill tabular">AAA 7.28:1</span></div></div>
+        <div class="swatch"><div class="swatch-chip" style="background:#6A5D56;color:#FFFCF8"><span>Accessible Muted</span><span class="tabular">#6A5D56</span></div><div class="swatch-body"><div class="swatch-name">--afa-muted</div><div class="swatch-role" data-ar="الأوصاف والنصوص الثانوية" data-fr="Textes secondaires">الأوصاف والنصوص الثانوية</div><span class="wcag-pill tabular">AA 5.50:1</span></div></div>
+        <div class="swatch"><div class="swatch-chip" style="background:#3F573A;color:#FFFCF8"><span>Success / Warning / Danger</span><span class="tabular">Semantic</span></div><div class="swatch-body"><div class="swatch-name">#3F573A · #7C581E · #8C3B3B</div><div class="swatch-role" data-ar="حالات الطلبات والمخزون" data-fr="États commandes & stock">حالات الطلبات والمخزون</div><span class="wcag-pill tabular">AA–AAA</span></div></div>
+      </div>
+    </section>
+
+    <!-- 2. Typography -->
+    <section class="block">
+      <div class="section-head">
+        <h2 data-ar="2. نظام الخطوط الثنائي اللغة (AR & FR)" data-fr="2. Typographie Bilingue (AR & FR)">2. نظام الخطوط الثنائي اللغة (AR & FR)</h2>
+        <p data-ar="IBM Plex Sans Arabic للعربية، Cormorant Garamond للعناوين الفرنسية التحريرية، وInter مع tabular-nums للأسعار والأرقام." data-fr="IBM Plex Sans Arabic en arabe, Cormorant Garamond pour les titres éditoriaux, Inter tabular-nums pour les prix DZD.">IBM Plex Sans Arabic للعربية، Cormorant Garamond للعناوين الفرنسية التحريرية، وInter مع tabular-nums للأسعار والأرقام.</p>
+      </div>
+      <div class="type-list">
+        <div class="type-row">
+          <div class="type-meta">Display · 48–56px</div>
+          <div style="font-size:clamp(28px,3.6vw,48px);line-height:1.18;font-weight:600;color:var(--afa-wine)" data-ar="أناقة تنبع من الأصالة" data-fr="L'élégance ancrée dans l'authenticité">أناقة تنبع من الأصالة</div>
+        </div>
+        <div class="type-row">
+          <div class="type-meta">Editorial Serif (FR)</div>
+          <div class="editorial-serif" style="font-size:34px;line-height:1.15;color:var(--afa-espresso)">Maison Atelier — Abayas &amp; Hijabs d'Algérie</div>
+        </div>
+        <div class="type-row">
+          <div class="type-meta">Body · 16px / 1.7</div>
+          <div style="max-width:65ch" data-ar="صُنعت كل قطعة في ورشة عفاف الأصلي بعناية دقيقة في اختيار الأقمشة والخياطة، مع متابعة المخزون لكل لون ومقاس بصورة شفافة." data-fr="Chaque pièce est confectionnée dans notre atelier avec une attention particulière aux tissus et aux finitions, avec un suivi précis du stock par variante.">صُنعت كل قطعة في ورشة عفاف الأصلي بعناية دقيقة في اختيار الأقمشة والخياطة، مع متابعة المخزون لكل لون ومقاس بصورة شفافة.</div>
+        </div>
+        <div class="type-row">
+          <div class="type-meta">Tabular Price · DZD</div>
+          <div class="tabular" style="font-size:22px;font-weight:600;color:var(--afa-wine)">14 500 DZD &nbsp;·&nbsp; 8 900 DZD &nbsp;·&nbsp; SKU: ABY-BRD-42</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 3D Luxury Iconography & Flat Fallback -->
+    <section class="block">
+      <div class="section-head">
+        <h2 data-ar="3. نظام الأيقونات 3D الفاخرة + بديل SVG المسطح (12 أيقونة أساسية)" data-fr="3. Iconographie 3D Luxe + Repli SVG Léger (12 icônes)">3. نظام الأيقونات 3D الفاخرة + بديل SVG المسطح (12 أيقونة أساسية)</h2>
+        <p data-ar="جرّب زر «وضع الأيقونات» في الشريط العلوي للمقارنة المباشرة بين النسخة ثلاثية الأبعاد والنسخة المسطحة الخفيفة (صفر Emoji)." data-fr="Utilisez le bouton « Icônes » en haut pour basculer entre la version 3D multicouche et le repli SVG plat (zéro emoji).">جرّب زر «وضع الأيقونات» في الشريط العلوي للمقارنة المباشرة بين النسخة ثلاثية الأبعاد والنسخة المسطحة الخفيفة (صفر Emoji).</p>
+      </div>
+      <div class="icon-grid" id="iconGallery"></div>
+    </section>
+
+    <!-- 4. Storefront UI Components -->
+    <section class="block">
+      <div class="section-head">
+        <h2 data-ar="4. مكونات المتجر التفاعلية وحالاتها" data-fr="4. Composants Boutique & États Interactifs">4. مكونات المتجر التفاعلية وحالاتها</h2>
+        <p data-ar="جميع الأزرار والحقول تلتزم بحد لمس 44px وحلقة تركيز فورية، مع فصل صارم بين نموذج مقاسات العبايات (40–52) والحجابات." data-fr="Cible tactile 44px, focus-visible immédiat, séparation stricte entre tailles Abayas (40–52) et Hijabs.">جميع الأزرار والحقول تلتزم بحد لمس 44px وحلقة تركيز فورية، مع فصل صارم بين نموذج مقاسات العبايات (40–52) والحجابات.</p>
+      </div>
+      <div class="comp-grid">
+        <div class="panel">
+          <h3 data-ar="الأزرار وشارات الحالة" data-fr="Boutons & Badges d'état">الأزرار وشارات الحالة</h3>
+          <div class="btn-row" style="margin-bottom:18px">
+            <button type="button" class="btn btn-primary" data-ar="إضافة إلى السلة" data-fr="Ajouter au panier">إضافة إلى السلة</button>
+            <button type="button" class="btn btn-secondary" data-ar="تصفحي الحجابات" data-fr="Voir les Hijabs">تصفحي الحجابات</button>
+            <button type="button" class="btn btn-gold" data-ar="دليل المقاسات" data-fr="Guide des tailles">دليل المقاسات</button>
+            <button type="button" class="btn btn-primary" disabled data-ar="نفد المخزون" data-fr="Rupture">نفد المخزون</button>
+          </div>
+          <div class="btn-row">
+            <span class="pill pill-success" data-ar="متوفر · CONFIRMED" data-fr="En stock · CONFIRMED">متوفر · CONFIRMED</span>
+            <span class="pill pill-warning" data-ar="بانتظار تأكيد COD" data-fr="COD à confirmer">بانتظار تأكيد COD</span>
+            <span class="pill pill-danger" data-ar="نفد / ملغى" data-fr="Épuisé / Annulé">نفد / ملغى</span>
+            <span class="pill pill-gated" data-ar="CIB معطّل حالياً" data-fr="CIB désactivé">CIB معطّل حالياً</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 data-ar="الحقول والتحقق الفوري" data-fr="Champs & Validation">الحقول والتحقق الفوري</h3>
+          <div class="field">
+            <label for="f-name" data-ar="الاسم الكامل للمستلمة" data-fr="Nom complet du destinataire">الاسم الكامل للمستلمة</label>
+            <input id="f-name" type="text" value="أمينة بن علي" />
+            <div class="help" data-ar="يُستخدم لتأكيد التوصيل داخل الجزائر." data-fr="Utilisé pour la confirmation de livraison.">يُستخدم لتأكيد التوصيل داخل الجزائر.</div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label for="f-phone" data-ar="رقم الهاتف الجزائري (حالة خطأ)" data-fr="Téléphone algérien (état d'erreur)">رقم الهاتف الجزائري (حالة خطأ)</label>
+            <input id="f-phone" class="is-error" type="tel" value="0550-12" aria-invalid="true" />
+            <div class="err-msg" data-ar="يرجى إدخال رقم هاتف جزائري صحيح مكوّن من 10 أرقام (05 / 06 / 07)." data-fr="Veuillez saisir un numéro algérien valide à 10 chiffres (05 / 06 / 07).">يرجى إدخال رقم هاتف جزائري صحيح مكوّن من 10 أرقام (05 / 06 / 07).</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 data-ar="اختيار النسخة: العبايات (40–52) مقابل الحجابات" data-fr="Sélecteur de variante : Abayas (40–52) vs Hijabs">اختيار النسخة: العبايات (40–52) مقابل الحجابات</h3>
+          <div class="variant-box">
+            <strong style="font-size:13px" data-ar="العباية (اللون + المقاس الرقمي 40–52):" data-fr="Abaya (Couleur + Taille 40–52) :">العباية (اللون + المقاس الرقمي 40–52):</strong>
+            <div class="size-grid" id="abayaSizes">
+              <button type="button" class="size-chip tabular" aria-pressed="false">40</button>
+              <button type="button" class="size-chip tabular" aria-pressed="true">42</button>
+              <button type="button" class="size-chip tabular" aria-pressed="false">44</button>
+              <button type="button" class="size-chip tabular" disabled title="Out of stock">46</button>
+              <button type="button" class="size-chip tabular" aria-pressed="false">48</button>
+              <button type="button" class="size-chip tabular" aria-pressed="false">50</button>
+              <button type="button" class="size-chip tabular" aria-pressed="false">52</button>
+            </div>
+          </div>
+          <div class="variant-box" style="margin-bottom:0">
+            <strong style="font-size:13px" data-ar="الحجاب (اللون فقط — لا تُطبّق مقاسات 40–52):" data-fr="Hijab (Couleur uniquement — sans tailles 40–52) :">الحجاب (اللون فقط — لا تُطبّق مقاسات 40–52):</strong>
+            <div class="size-grid">
+              <button type="button" class="size-chip" aria-pressed="true" data-ar="خمري بوردو" data-fr="Bordeaux">خمري بوردو</button>
+              <button type="button" class="size-chip" aria-pressed="false" data-ar="تاوب دافئ" data-fr="Taupe">تاوب دافئ</button>
+              <button type="button" class="size-chip" aria-pressed="false" data-ar="أسود كلاسيكي" data-fr="Noir">أسود كلاسيكي</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 data-ar="تشريح بطاقة المنتج (نسبة 3:4 — بدون صور وهمية)" data-fr="Anatomie Carte Produit (Ratio 3:4 — sans fausses photos)">تشريح بطاقة المنتج (نسبة 3:4 — بدون صور وهمية)</h3>
+          <div class="product-card-demo">
+            <div class="product-frame">
+              <span class="pill pill-success badge-corner" data-ar="متوفر" data-fr="En stock">متوفر</span>
+              <div style="font-size:13px;font-weight:600;color:var(--afa-wine);margin-bottom:6px" data-ar="إطار الصورة الحقيقية (3:4)" data-fr="Cadre photo authentique (3:4)">إطار الصورة الحقيقية (3:4)</div>
+              <div style="font-size:12px;color:var(--afa-muted)" data-ar="تُعرض هنا صور ورشة عفاف الأصلي المعتمدة فقط" data-fr="Photographies réelles de l'atelier uniquement">تُعرض هنا صور ورشة عفاف الأصلي المعتمدة فقط</div>
+            </div>
+            <div class="product-card-body">
+              <div style="font-weight:600;font-size:15px" data-ar="اسم القطعة المعتمد من الكتالوج" data-fr="Nom validé du catalogue">اسم القطعة المعتمد من الكتالوج</div>
+              <div style="font-size:12px;color:var(--afa-muted);margin:4px 0 8px" data-ar="العبايات · 3 ألوان · 40–52" data-fr="Abayas · 3 couleurs · 40–52">العبايات · 3 ألوان · 40–52</div>
+              <div class="tabular" style="font-weight:600;color:var(--afa-wine)">— DZD</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Admin Back-Office Components -->
+    <section class="block" style="border-bottom:none">
+      <div class="section-head">
+        <h2 data-ar="5. مكونات لوحة التحكم الإدارية (Admin Compact-Editorial)" data-fr="5. Composants Back-Office Admin">5. مكونات لوحة التحكم الإدارية (Admin Compact-Editorial)</h2>
+        <p data-ar="مؤشرات مفلترة حسب دور الموظف (RBAC) وجداول بيانات بأرقام متساوية العرض، دون تداخل بطاقات أو ازدحام بصري." data-fr="KPI filtrés par rôle RBAC et tableaux opérationnels tabular-nums sans surcharge visuelle.">مؤشرات مفلترة حسب دور الموظف (RBAC) وجداول بيانات بأرقام متساوية العرض، دون تداخل بطاقات أو ازدحام بصري.</p>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><small data-ar="الطلبات بانتظار تأكيد COD" data-fr="COD à confirmer">الطلبات بانتظار تأكيد COD</small><strong class="tabular">0</strong></div>
+        <div class="kpi-card"><small data-ar="النسخ منخفضة المخزون" data-fr="Variantes stock faible">النسخ منخفضة المخزون</small><strong class="tabular">0</strong></div>
+        <div class="kpi-card"><small data-ar="تقييمات بانتظار المراجعة" data-fr="Avis à modérer">تقييمات بانتظار المراجعة</small><strong class="tabular">0</strong></div>
+        <div class="kpi-card"><small data-ar="حالة PostgreSQL Staging" data-fr="État PostgreSQL">حالة PostgreSQL Staging</small><strong style="font-size:16px;color:var(--afa-success)">200 OK · TLS</strong></div>
+      </div>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th data-ar="المرجع العام" data-fr="Référence">المرجع العام</th>
+              <th data-ar="الولاية والتوصيل" data-fr="Wilaya & Livraison">الولاية والتوصيل</th>
+              <th data-ar="المبلغ (DZD)" data-fr="Montant (DZD)">المبلغ (DZD)</th>
+              <th data-ar="الحالة" data-fr="Statut">الحالة</th>
+              <th data-ar="الإجراء المصرح به (RBAC)" data-fr="Action RBAC">الإجراء المصرح به (RBAC)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="tabular">AFAF-9K4M-X7P2</td>
+              <td data-ar="الجزائر (16) · Stop Desk" data-fr="Alger (16) · Stop Desk">الجزائر (16) · Stop Desk</td>
+              <td class="tabular">— DZD</td>
+              <td><span class="pill pill-warning" data-ar="بانتظار التأكيد الهاتفي" data-fr="En attente COD">بانتظار التأكيد الهاتفي</span></td>
+              <td><span style="font-size:12px;color:var(--afa-gold-text);font-weight:600" data-ar="تأكيد / إلغاء (Order Manager+)" data-fr="Confirmer / Annuler (Order Manager+)">تأكيد / إلغاء (Order Manager+)</span></td>
+            </tr>
+            <tr>
+              <td class="tabular">SKU: ABY-BRD-42</td>
+              <td data-ar="متغير عباية · بوردو · مقاس 42" data-fr="Variante Abaya · Bordeaux · 42">متغير عباية · بوردو · مقاس 42</td>
+              <td class="tabular">on_hand: 0</td>
+              <td><span class="pill pill-gated" data-ar="بانتظار الجرد الفعلي" data-fr="En attente stock réel">بانتظار الجرد الفعلي</span></td>
+              <td><span style="font-size:12px;color:var(--afa-gold-text);font-weight:600" data-ar="تعديل المخزون + سبب (Inventory+)" data-fr="Ajuster stock + motif (Inventory+)">تعديل المخزون + سبب (Inventory+)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ICONS = [
+      { id: "search", ar: "البحث الذكي", fr: "Recherche",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gW" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8A5265"/><stop offset="100%" stop-color="#64283E"/></linearGradient><linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E4D0AE"/><stop offset="100%" stop-color="#B18B56"/></linearGradient></defs><circle cx="21" cy="21" r="13" fill="url(#gW)"/><circle cx="21" cy="21" r="9.5" fill="#FFFCF8" fill-opacity="0.9"/><path d="M16 17a7 7 0 0 1 9-1" stroke="#E4D0AE" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M31 31l10 10" stroke="url(#gG)" stroke-width="5.5" stroke-linecap="round"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>` },
+      { id: "cart", ar: "سلة التسوق", fr: "Panier",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="15" width="30" height="26" rx="6" fill="url(#gW)"/><rect x="11" y="17" width="26" height="6" rx="3" fill="#FFFCF8" fill-opacity="0.16"/><path d="M17 17v-3a7 7 0 0 1 14 0v3" stroke="url(#gG)" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="24" cy="28" r="3" fill="#E4D0AE"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>` },
+      { id: "wishlist", ar: "المفضلة", fr: "Favoris",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 41S9 31.4 9 19.5A8.5 8.5 0 0 1 24 14a8.5 8.5 0 0 1 15 5.5C39 31.4 24 41 24 41Z" fill="url(#gW)"/><path d="M15 18a4.5 4.5 0 0 1 5-3.5" stroke="#E4D0AE" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.7-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.3-7 10-7 10Z"/></svg>` },
+      { id: "account", ar: "حساب العميلة", fr: "Compte",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="16" r="8" fill="url(#gG)"/><path d="M10 40c0-7.2 6.3-12 14-12s14 4.8 14 12" fill="url(#gW)"/><path d="M17 31c2.2-1.2 4.6-1.8 7-1.8" stroke="#E4D0AE" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>` },
+      { id: "abaya", ar: "العبايات والمقاسات", fr: "Abayas & Tailles",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9a3 3 0 0 1 3 3c0 1.4-.9 2.3-3 3.3V17" stroke="url(#gG)" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M24 16 10 38h28L24 16Z" fill="url(#gW)"/><path d="M24 18v19" stroke="#E4D0AE" stroke-width="1.6" stroke-dasharray="3 3"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a2 2 0 0 1 2 2c0 1-2 1.5-2 2.5V11l7 8H5l7-8"/></svg>` },
+      { id: "hijab", ar: "الحجابات", fr: "Hijabs",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 34c0-11 5.4-22 12-22s12 11 12 22c-4 3-8 4-12 4s-8-1-12-4Z" fill="url(#gW)"/><path d="M16 32c3-4 13-4 16 0" stroke="url(#gG)" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="24" cy="22" r="5" fill="#F4EEE7"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18c0-6 2.7-12 6-12s6 6 6 12c-2 1.5-4 2-6 2s-4-.5-6-2Z"/><circle cx="12" cy="11" r="2.5"/></svg>` },
+      { id: "delivery", ar: "التوصيل الجزائري", fr: "Livraison DZ",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="14" width="24" height="19" rx="4" fill="url(#gW)"/><path d="M30 19h8l4 6v8H30V19Z" fill="url(#gG)"/><circle cx="15" cy="35" r="4" fill="#382B29"/><circle cx="35" cy="35" r="4" fill="#382B29"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="1.5"/><path d="M15 10h4l2 3v4h-6"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg>` },
+      { id: "cod", ar: "الدفع عند الاستلام", fr: "Paiement COD",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="13" width="36" height="22" rx="5" fill="url(#gW)"/><rect x="6" y="19" width="36" height="5" fill="url(#gG)"/><circle cx="34" cy="29" r="3" fill="#E4D0AE"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg>` },
+      { id: "support", ar: "الدعم والضمان", fr: "Support & Confiance",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7 39 13v11c0 9.4-6.4 16.5-15 19-8.6-2.5-15-9.6-15-19V13L24 7Z" fill="url(#gW)"/><path d="m18 24 4 4 8-8" stroke="#E4D0AE" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 6v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg>` },
+      { id: "products", ar: "إدارة المنتجات", fr: "Produits Admin",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><path d="M10 12h14l14 14-12 12-14-14V12Z" fill="url(#gW)"/><circle cx="17" cy="19" r="3" fill="url(#gG)"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h7l9 9-6 6-9-9V6Z"/><circle cx="8.5" cy="10.5" r="1"/></svg>` },
+      { id: "inventory", ar: "المخزون والنسخ", fr: "Inventaire",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><polygon points="24,8 40,16 24,24 8,16" fill="url(#gG)"/><polygon points="8,16 24,24 24,40 8,32" fill="url(#gW)"/><polygon points="40,16 24,24 24,40 40,32" fill="#4A1C2D"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12v9M4 7.5 12 12l8-4.5"/></svg>` },
+      { id: "audit", ar: "سجل التدقيق", fr: "Journal d'audit",
+        d3: `<svg class="svg-3d" viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="7" width="26" height="34" rx="4" fill="url(#gW)"/><rect x="16" y="15" width="16" height="3" rx="1.5" fill="#E4D0AE"/><rect x="16" y="22" width="12" height="3" rx="1.5" fill="#FFFCF8" fill-opacity="0.7"/><circle cx="33" cy="34" r="6" fill="url(#gG)"/></svg>`,
+        flat: `<svg class="svg-flat" viewBox="0 0 24 24" fill="none" stroke="#64283E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>` }
+    ];
+
+    const gallery = document.getElementById("iconGallery");
+    gallery.innerHTML = ICONS.map(ic => `
+      <div class="icon-card">
+        <div class="icon-stage">${ic.d3}${ic.flat}</div>
+        <div class="icon-title" data-ar="${ic.ar}" data-fr="${ic.fr}">${ic.ar}</div>
+        <div class="icon-sub tabular">3D SVG · 1.75px Flat</div>
+      </div>
+    `).join("");
+
+    // Interactive Size Selection Demo
+    document.querySelectorAll(".size-grid").forEach(group => {
+      group.addEventListener("click", e => {
+        const btn = e.target.closest(".size-chip");
+        if (!btn || btn.disabled) return;
+        group.querySelectorAll(".size-chip").forEach(b => b.setAttribute("aria-pressed", "false"));
+        btn.setAttribute("aria-pressed", "true");
+      });
+    });
+
+    // Toolbar Controls
+    const html = document.documentElement;
+    const btnDir = document.getElementById("btnDir");
+    const btnIcons = document.getElementById("btnIcons");
+    const btnMotion = document.getElementById("btnMotion");
+
+    function applyLocale(lang) {
+      html.lang = lang;
+      html.dir = lang === "ar" ? "rtl" : "ltr";
+      document.querySelectorAll("[data-ar]").forEach(el => {
+        el.textContent = el.getAttribute(lang === "ar" ? "data-ar" : "data-fr");
+      });
+      syncControlLabels();
+    }
+
+    function syncControlLabels() {
+      const ar = html.lang === "ar";
+      const is3d = html.dataset.iconMode === "3d";
+      const isRed = html.dataset.motion === "reduced";
+      btnIcons.textContent = ar ? (is3d ? "وضع الأيقونات: 3D فاخر" : "وضع الأيقونات: SVG مسطح") : (is3d ? "Icônes : 3D Luxe" : "Icônes : SVG Plat");
+      btnMotion.textContent = ar ? (isRed ? "تقليل الحركة: مفعّل" : "تقليل الحركة: متوقف") : (isRed ? "Mouvement réduit : Actif" : "Mouvement réduit : Désactivé");
+    }
+
+    btnDir.addEventListener("click", () => {
+      const next = html.lang === "ar" ? "fr" : "ar";
+      btnDir.setAttribute("aria-pressed", String(next === "fr"));
+      applyLocale(next);
+    });
+
+    btnIcons.addEventListener("click", () => {
+      const next = html.dataset.iconMode === "3d" ? "flat" : "3d";
+      html.dataset.iconMode = next;
+      btnIcons.setAttribute("aria-pressed", String(next === "3d"));
+      syncControlLabels();
+    });
+
+    btnMotion.addEventListener("click", () => {
+      const next = html.dataset.motion === "normal" ? "reduced" : "normal";
+      html.dataset.motion = next;
+      btnMotion.setAttribute("aria-pressed", String(next === "reduced"));
+      syncControlLabels();
+    });
+  </script>
+</body>
+</html>

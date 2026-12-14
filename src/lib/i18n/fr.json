@@ -1,0 +1,138 @@
+{
+  "locale": "fr",
+  "dir": "ltr",
+  "brand": {
+    "nameAr": "عفاف الأصلي",
+    "nameLatin": "AFAF EL ASLI",
+    "topline": "Livraison vers les 69 wilayas d'Algérie · Paiement à la livraison (COD) · Devise officielle : DZD / DA"
+  },
+  "seo": {
+    "defaultDescription": "AFAF EL ASLI — Maison algérienne d'abayas et de hijabs confectionnés en atelier. Livraison vers les 69 wilayas et paiement à la livraison (DZD)."
+  },
+  "nav": {
+    "home": "Accueil",
+    "abayas": "Abayas",
+    "hijabs": "Hijabs",
+    "story": "Notre Histoire",
+    "contact": "Contact",
+    "search": "Recherche",
+    "wishlist": "Favoris",
+    "account": "Compte",
+    "cart": "Panier",
+    "admin": "Administration",
+    "switchLocale": "العربية"
+  },
+  "hero": {
+    "eyebrow": "ATELIER AFAF EL ASLI · ALGÉRIE",
+    "headline": "L'élégance ancrée dans l'authenticité",
+    "subtitle": "Abayas et hijabs confectionnés dans notre atelier algérien aux coupes modestes et étoffes choisies, livrés dans les 69 wilayas avec paiement à la livraison.",
+    "ctaAbayas": "Découvrir les Abayas",
+    "ctaHijabs": "Découvrir les Hijabs"
+  },
+  "trust": {
+    "codTitle": "Paiement à la livraison",
+    "codDesc": "Réglez en espèces à la réception de votre colis, sans carte bancaire.",
+    "deliveryTitle": "Livraison 69 wilayas",
+    "deliveryDesc": "À domicile ou en retrait bureau Stop Desk sur l'ensemble du territoire algérien.",
+    "confirmTitle": "Confirmation téléphonique",
+    "confirmDesc": "Notre atelier vous appelle pour vérifier taille et adresse avant l'expédition.",
+    "craftTitle": "Savoir-faire d'atelier algérien",
+    "craftDesc": "Coupes soignées et matières sélectionnées en toute transparence par AFAF EL ASLI.",
+    "stripSummary": "Paiement à la livraison · Livraison 69 wilayas · Confirmation téléphonique"
+  },
+  "notices": {
+    "foundationBanner": "Environnement fondation : aucun produit, prix ou stock inventé. Paiement à la livraison (COD) uniquement ; l'assistant de taille automatique reste désactivé jusqu'à validation du tableau de mesures de l'atelier.",
+    "sizeAssistantPending": "L'assistant de recommandation de taille automatique est désactivé jusqu'à la validation du tableau de mesures réel de l'atelier. Consultez le guide statique ou contactez le support.",
+    "hijabSizeRule": "Les tailles numériques (40–52) s'appliquent exclusivement aux Abayas et jamais aux Hijabs.",
+    "guestCheckout": "Commandez directement en invitée sans créer de compte, ou via votre compte client optionnel.",
+    "paymentGate": "Le paiement en espèces à la livraison (COD) est l'unique mode de règlement proposé, confirmé par téléphone ou WhatsApp avant expédition.",
+    "noCatalogYet": "Structure catalogue prête en attente des fiches produits, photographies authentiques, prix DZD et stocks validés par l'atelier."
+  },
+  "orderStatus": {
+    "PENDING_CONFIRMATION": "En attente de confirmation",
+    "PENDING_PAYMENT": "En attente de paiement",
+    "PAYMENT_FAILED": "Paiement échoué",
+    "PAID": "Payé en ligne",
+    "CONFIRMED": "Confirmé",
+    "PROCESSING": "En préparation",
+    "READY_FOR_SHIPMENT": "Prêt à expédier",
+    "SHIPPED": "Expédié",
+    "READY_AT_STOP_DESK": "Disponible en Stop Desk",
+    "DELIVERED": "Livré",
+    "DELIVERY_FAILED": "Échec de livraison",
+    "RETURN_REQUESTED": "Retour demandé",
+    "RETURNED": "Retourné",
+    "CANCELLED": "Annulé",
+    "REFUNDED": "Remboursé"
+  },
+  "footer": {
+    "collections": "Collections",
+    "legal": "Informations & Politiques",
+    "cgv": "Conditions Générales de Vente (CGV)",
+    "privacy": "Politique de confidentialité",
+    "delivery": "Livraison & Expédition",
+    "returns": "Retours & Échanges",
+    "legalNotice": "Mentions légales",
+    "faq": "FAQ",
+    "pendingLegal": "Mentions légales et commerciales en attente de validation officielle avant mise en ligne."
+  },
+  "cart": {
+    "title": "Panier",
+    "empty": "Votre panier est actuellement vide.",
+    "continueShopping": "Découvrir les Abayas",
+    "subtotal": "Sous-total",
+    "shippingNote": "Les frais de livraison sont calculés lors de la commande selon la wilaya et la commune.",
+    "noReservationNote": "L'ajout au panier ne réserve pas le stock ; la disponibilité est revérifiée à chaque action.",
+    "available": "Disponible",
+    "unavailable": "Indisponible",
+    "exceedsStock": "Quantité supérieure au stock disponible"
+  },
+  "wishlist": {
+    "title": "Favoris",
+    "empty": "Votre liste de favoris est actuellement vide.",
+    "noReservationNote": "Les favoris enregistrent vos articles sans réserver le stock.",
+    "inStock": "En stock",
+    "unavailable": "Indisponible"
+  },
+  "checkout": {
+    "title": "Finaliser la commande",
+    "guestHint": "Commandez directement en invitée sans créer de compte, ou connectez-vous pour retrouver vos adresses enregistrées.",
+    "contactSection": "Coordonnées et adresse de livraison",
+    "fullName": "Nom complet du destinataire",
+    "phone": "Téléphone algérien",
+    "wilaya": "Wilaya",
+    "commune": "Commune",
+    "street": "Adresse détaillée",
+    "postalCode": "Code postal (optionnel)",
+    "landmark": "Quartier ou point de repère (optionnel)",
+    "notes": "Instructions de livraison (optionnel)",
+    "deliverySection": "Mode de livraison",
+    "homeDelivery": "Livraison à domicile",
+    "stopDesk": "Retrait en bureau transporteur (Stop Desk)",
+    "deliveryUnavailable": "Livraison indisponible ou en attente de configuration vérifiée pour cette zone.",
+    "paymentSection": "Mode de paiement",
+    "codLabel": "Paiement en espèces à la livraison (COD) — confirmé par téléphone avant expédition",
+    "onlineDisabledNote": "Le règlement s'effectue uniquement en espèces à la livraison (COD).",
+    "termsConsent": "J'accepte les Conditions Générales de Vente (CGV), la Politique de confidentialité et les politiques de livraison et retours",
+    "submit": "Confirmer ma commande (COD)",
+    "summary": "Récapitulatif de la commande",
+    "deliveryFee": "Frais de livraison",
+    "total": "Total TTC",
+    "confirmationTitle": "Votre commande a été enregistrée",
+    "pendingConfirmationNote": "Votre commande est en attente de confirmation téléphonique. Notre atelier AFAF EL ASLI vous contactera par téléphone ou WhatsApp avant préparation et expédition."
+  },
+  "paymentResult": {
+    "title": "Vérification du paiement",
+    "awaitingVerification": "En attente de vérification serveur auprès du prestataire de paiement.",
+    "succeeded": "Paiement vérifié et confirmé avec succès.",
+    "failed": "Le paiement a échoué.",
+    "cancelled": "Le paiement a été annulé.",
+    "unverified": "Impossible de vérifier le paiement pour le moment ; notre équipe procède au contrôle.",
+    "serverOnlyNote": "La simple redirection du navigateur ne constitue jamais une preuve de paiement ; seul le statut vérifié côté serveur fait foi."
+  },
+  "tracking": {
+    "title": "Suivi de commande et d'expédition",
+    "timeline": "Historique de suivi",
+    "providerLink": "Lien de suivi du transporteur"
+  }
+}

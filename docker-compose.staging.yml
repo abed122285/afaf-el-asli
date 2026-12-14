@@ -1,0 +1,82 @@
+# AFAF EL ASLI — Provider-Neutral Staging Deployment Topology (PostgreSQL 16+ & HTTPS Proxy)
+# Isolated from Development and Production. Requires external secret-managed .env.staging.
+
+services:
+  postgres_staging:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - afaf_staging_pg_data:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - afaf_staging_internal
+
+  app_staging:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres_staging:
+        condition: service_healthy
+    environment:
+      APP_ENV: staging
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      APP_VERSION: ${APP_VERSION:-0.9.0-staging}
+      APP_BASE_URL: ${APP_BASE_URL:?HTTPS APP_BASE_URL is required}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
+      DATABASE_URL: ${DATABASE_URL:?Staging DATABASE_URL is required}
+      SESSION_SECRET: ${SESSION_SECRET:?Staging SESSION_SECRET is required}
+      CSRF_SECRET: ${CSRF_SECRET:?Staging CSRF_SECRET is required}
+      DEBUG: "false"
+      ALLOW_TEST_MOCK_PROVIDERS: "false"
+      FORCE_SECURE_COOKIES: "true"
+      FEATURE_CIB_EDAHABIA_ENABLED: "false"
+      FEATURE_SIZE_ASSISTANT_AUTO: "false"
+      FEATURE_THIRD_PARTY_ANALYTICS: "false"
+    volumes:
+      - afaf_staging_media:/app/storage/media
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - afaf_staging_internal
+
+  https_proxy_staging:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app_staging:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - afaf_staging_caddy_data:/data
+      - afaf_staging_caddy_config:/config
+    networks:
+      - afaf_staging_internal
+
+volumes:
+  afaf_staging_pg_data:
+  afaf_staging_media:
+  afaf_staging_caddy_data:
+  afaf_staging_caddy_config:
+
+networks:
+  afaf_staging_internal:
+    driver: bridge

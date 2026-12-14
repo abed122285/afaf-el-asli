@@ -1,0 +1,781 @@
+/* ==========================================================================
+   AFAF EL ASLI — Atelier Wine Reusable UI Component System (Deliverable 3)
+   Version: 2.0.0 | Strict WCAG 2.1 AA/AAA | Native RTL/LTR Logical CSS
+   Hallmark Floor: GPU-only motion, 44x44px touch targets, overflow-x: clip
+   ========================================================================== */
+
+:root {
+  /* Core Brand Palette (Approved Atelier Wine v2.0) */
+  --afa-wine: #64283E;
+  --afa-wine-dark: #4A1C2D;
+  --afa-wine-soft: #F7EFF2;
+  --afa-porcelain: #F4EEE7;
+  --afa-porcelain-elevated: #FFFCF8;
+  --afa-porcelain-tint: #EFE6DC;
+  --afa-taupe: #C5B2A7;
+  --afa-taupe-border: rgba(197, 178, 167, 0.52);
+  --afa-espresso: #382B29;
+  --afa-gold: #B18B56;
+  --afa-gold-text: #7D5E32;
+  --afa-champagne: #E4D0AE;
+  --afa-muted: #6A5D56;
+
+  /* Semantic Status Tokens (WCAG AA/AAA Verified) */
+  --afa-success: #3F573A;
+  --afa-success-bg: #EEF3EC;
+  --afa-warning: #7C581E;
+  --afa-warning-bg: #FBF4E7;
+  --afa-danger: #8C3B3B;
+  --afa-danger-bg: #FBEFEF;
+  --afa-info: #4D4559;
+  --afa-info-bg: #F2EFF6;
+
+  /* Typography Stacks */
+  --font-ar: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+  --font-editorial: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Spacing Scale (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* Radii */
+  --rad-xs: 6px;
+  --rad-sm: 10px;
+  --rad-md: 16px;
+  --rad-lg: 22px;
+  --rad-pill: 999px;
+
+  /* Elevation Shadows (Warm Espresso Tinted) */
+  --shadow-xs: 0 2px 6px rgba(56, 43, 41, 0.05);
+  --shadow-sm: 0 6px 18px rgba(56, 43, 41, 0.07);
+  --shadow-md: 0 14px 34px rgba(56, 43, 41, 0.11);
+  --shadow-wine: 0 12px 28px rgba(100, 40, 62, 0.22);
+
+  /* Motion Timing (GPU Composited Only) */
+  --ease-atelier: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+}
+
+/* Base Reset & Hallmark Floor */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  background-color: var(--afa-porcelain);
+  color: var(--afa-espresso);
+  font-family: var(--font-ar);
+  line-height: 1.6;
+  overflow-x: clip;
+}
+
+html[dir="ltr"] body {
+  font-family: var(--font-ui);
+}
+
+/* Focus-Visible Accessibility Ring (Antique Gold) */
+:focus-visible {
+  outline: 2px solid var(--afa-gold);
+  outline-offset: 2px;
+  border-radius: var(--rad-xs);
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Typography Helpers */
+.font-editorial {
+  font-family: var(--font-editorial);
+  letter-spacing: 0.02em;
+}
+
+html[dir="rtl"] .font-editorial-heading {
+  font-family: var(--font-ar);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+html[dir="ltr"] .font-editorial-heading {
+  font-family: var(--font-editorial);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.tabular-nums {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--afa-gold-text);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[dir="rtl"] .eyebrow {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.text-muted {
+  color: var(--afa-muted);
+}
+
+/* ==========================================================================
+   Prototype Studio Toolbar (Floating Navigation & QA Controls)
+   ========================================================================== */
+.proto-bar {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  background: var(--afa-espresso);
+  color: var(--afa-porcelain);
+  border-bottom: 1px solid rgba(228, 208, 174, 0.25);
+  padding: 10px 16px;
+}
+
+.proto-bar-inner {
+  max-width: 1440px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.proto-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--afa-champagne);
+}
+
+.proto-brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--afa-gold);
+}
+
+.proto-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.proto-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 252, 248, 0.08);
+  border: 1px solid rgba(228, 208, 174, 0.22);
+  border-radius: var(--rad-pill);
+  padding: 2px;
+  gap: 2px;
+}
+
+.proto-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--rad-pill);
+  background: transparent;
+  color: var(--afa-porcelain);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-atelier),
+              color var(--dur-fast) var(--ease-atelier);
+}
+
+.proto-btn:hover {
+  background: rgba(228, 208, 174, 0.16);
+}
+
+.proto-btn.is-active {
+  background: var(--afa-champagne);
+  color: var(--afa-espresso);
+  font-weight: 600;
+}
+
+.proto-select {
+  min-height: 36px;
+  padding-inline: 12px 28px;
+  border-radius: var(--rad-pill);
+  border: 1px solid rgba(228, 208, 174, 0.35);
+  background: rgba(255, 252, 248, 0.12);
+  color: var(--afa-porcelain);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.proto-select option {
+  background: var(--afa-espresso);
+  color: var(--afa-porcelain);
+}
+
+.proto-pages-strip {
+  max-width: 1440px;
+  margin-inline: auto;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(228, 208, 174, 0.14);
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  scrollbar-width: thin;
+}
+
+.proto-page-pill {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: var(--rad-pill);
+  border: 1px solid rgba(228, 208, 174, 0.24);
+  background: transparent;
+  color: rgba(244, 238, 231, 0.88);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-atelier),
+              border-color var(--dur-fast) var(--ease-atelier),
+              color var(--dur-fast) var(--ease-atelier);
+}
+
+.proto-page-pill:hover {
+  border-color: var(--afa-champagne);
+  color: var(--afa-porcelain-elevated);
+}
+
+.proto-page-pill.is-active {
+  background: var(--afa-wine);
+  border-color: var(--afa-gold);
+  color: var(--afa-porcelain-elevated);
+  font-weight: 600;
+}
+
+/* Viewport Simulation Stage */
+.viewport-stage {
+  padding: 0;
+  transition: padding var(--dur-base) var(--ease-atelier);
+}
+
+.viewport-stage.vp-tablet,
+.viewport-stage.vp-mobile {
+  padding: 24px 16px 48px;
+  background: #E5DCD3;
+  min-height: calc(100vh - 108px);
+}
+
+.viewport-frame {
+  width: 100%;
+  margin-inline: auto;
+  background: var(--afa-porcelain);
+  transition: max-width var(--dur-base) var(--ease-atelier),
+              box-shadow var(--dur-base) var(--ease-atelier);
+}
+
+.viewport-stage.vp-tablet .viewport-frame {
+  max-width: 768px;
+  border-radius: var(--rad-lg);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--afa-taupe-border);
+  overflow: hidden;
+}
+
+.viewport-stage.vp-mobile .viewport-frame {
+  max-width: 390px;
+  border-radius: 28px;
+  box-shadow: var(--shadow-md);
+  border: 4px solid var(--afa-espresso);
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   Buttons (Minimum 44x44px Touch Target)
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: var(--rad-pill);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ease-atelier),
+              background-color var(--dur-fast) var(--ease-atelier),
+              border-color var(--dur-fast) var(--ease-atelier),
+              color var(--dur-fast) var(--ease-atelier),
+              box-shadow var(--dur-fast) var(--ease-atelier);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: var(--afa-wine);
+  color: var(--afa-porcelain-elevated);
+  box-shadow: var(--shadow-wine);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--afa-wine-dark);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  background: var(--afa-porcelain-elevated);
+  color: var(--afa-espresso);
+  border-color: var(--afa-taupe);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--afa-wine);
+  color: var(--afa-wine);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--afa-espresso);
+  border-color: transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--afa-porcelain-tint);
+}
+
+.btn-champagne {
+  background: var(--afa-champagne);
+  color: var(--afa-espresso);
+}
+
+.btn-champagne:hover:not(:disabled) {
+  background: #DFC69D;
+}
+
+.btn-danger {
+  background: var(--afa-danger);
+  color: var(--afa-porcelain-elevated);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #732E2E;
+}
+
+.btn-sm {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.84rem;
+}
+
+.btn:disabled,
+.btn.is-disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--rad-pill);
+  border: 1px solid var(--afa-taupe-border);
+  background: var(--afa-porcelain-elevated);
+  color: var(--afa-espresso);
+  cursor: pointer;
+  position: relative;
+  transition: transform var(--dur-fast) var(--ease-atelier),
+              border-color var(--dur-fast) var(--ease-atelier),
+              background-color var(--dur-fast) var(--ease-atelier);
+}
+
+.icon-btn:hover {
+  border-color: var(--afa-wine);
+  color: var(--afa-wine);
+  transform: translateY(-1px);
+}
+
+.icon-badge {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--rad-pill);
+  background: var(--afa-wine);
+  color: var(--afa-porcelain-elevated);
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   Badges & Status Pills
+   ========================================================================== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--rad-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  border: 1px solid transparent;
+}
+
+.badge-wine {
+  background: var(--afa-wine-soft);
+  color: var(--afa-wine);
+  border-color: rgba(100, 40, 62, 0.22);
+}
+
+.badge-gold {
+  background: #F8F1E4;
+  color: var(--afa-gold-text);
+  border-color: rgba(177, 139, 86, 0.35);
+}
+
+.badge-success {
+  background: var(--afa-success-bg);
+  color: var(--afa-success);
+  border-color: rgba(63, 87, 58, 0.25);
+}
+
+.badge-warning {
+  background: var(--afa-warning-bg);
+  color: var(--afa-warning);
+  border-color: rgba(124, 88, 30, 0.25);
+}
+
+.badge-danger {
+  background: var(--afa-danger-bg);
+  color: var(--afa-danger);
+  border-color: rgba(140, 59, 59, 0.25);
+}
+
+.badge-muted {
+  background: var(--afa-porcelain-tint);
+  color: var(--afa-muted);
+  border-color: var(--afa-taupe-border);
+}
+
+/* ==========================================================================
+   Form Inputs & Controls
+   ========================================================================== */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--afa-espresso);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--rad-sm);
+  border: 1px solid var(--afa-taupe);
+  background: var(--afa-porcelain-elevated);
+  color: var(--afa-espresso);
+  font-family: inherit;
+  font-size: 0.92rem;
+  transition: border-color var(--dur-fast) var(--ease-atelier),
+              box-shadow var(--dur-fast) var(--ease-atelier);
+}
+
+.textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--afa-wine);
+  box-shadow: 0 0 0 3px rgba(177, 139, 86, 0.24);
+}
+
+.input:disabled,
+.select:disabled {
+  background: var(--afa-porcelain-tint);
+  color: var(--afa-muted);
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Cards & Surfaces (No Card-in-Card Clutter)
+   ========================================================================== */
+.surface {
+  background: var(--afa-porcelain-elevated);
+  border: 1px solid var(--afa-taupe-border);
+  border-radius: var(--rad-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.surface-pad {
+  padding: 24px;
+}
+
+.surface-wine {
+  background: linear-gradient(145deg, var(--afa-wine) 0%, var(--afa-wine-dark) 100%);
+  color: var(--afa-porcelain-elevated);
+  border: 1px solid rgba(228, 208, 174, 0.25);
+  border-radius: var(--rad-lg);
+}
+
+/* ==========================================================================
+   Interactive State Overlays (Loading, Empty, Error, Success, Disabled)
+   ========================================================================== */
+.state-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: var(--rad-sm);
+  border: 1px solid transparent;
+  margin-bottom: 20px;
+  font-size: 0.9rem;
+}
+
+.state-banner.is-success {
+  background: var(--afa-success-bg);
+  border-color: rgba(63, 87, 58, 0.3);
+  color: var(--afa-success);
+}
+
+.state-banner.is-error {
+  background: var(--afa-danger-bg);
+  border-color: rgba(140, 59, 59, 0.3);
+  color: var(--afa-danger);
+}
+
+.state-banner.is-warning {
+  background: var(--afa-warning-bg);
+  border-color: rgba(124, 88, 30, 0.3);
+  color: var(--afa-warning);
+}
+
+.state-banner.is-info {
+  background: var(--afa-wine-soft);
+  border-color: rgba(100, 40, 62, 0.25);
+  color: var(--afa-wine);
+}
+
+.state-card {
+  background: var(--afa-porcelain-elevated);
+  border: 1px solid var(--afa-taupe-border);
+  border-radius: var(--rad-lg);
+  padding: 48px 28px;
+  text-align: center;
+  max-width: 560px;
+  margin: 32px auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.state-card-icon {
+  width: 60px;
+  height: 60px;
+  margin-inline: auto;
+  margin-bottom: 16px;
+  border-radius: var(--rad-md);
+  background: var(--afa-wine-soft);
+  color: var(--afa-wine);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.state-card h3 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.state-card p {
+  margin: 0 0 20px;
+  color: var(--afa-muted);
+  font-size: 0.94rem;
+}
+
+/* Shimmer Skeleton */
+@keyframes afaShimmer {
+  0% { opacity: 0.48; }
+  50% { opacity: 0.92; }
+  100% { opacity: 0.48; }
+}
+
+.skel {
+  background: linear-gradient(90deg, #E9DFD4 0%, #F4EEE7 50%, #E9DFD4 100%);
+  border-radius: var(--rad-sm);
+  animation: afaShimmer 1.4s ease-in-out infinite;
+}
+
+.skel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.skel-card {
+  background: var(--afa-porcelain-elevated);
+  border: 1px solid var(--afa-taupe-border);
+  border-radius: var(--rad-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   3D Atelier SVG vs Flat Crisp SVG Iconography System
+   ========================================================================== */
+.afa-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.afa-icon-lg {
+  width: 28px;
+  height: 28px;
+}
+
+body.icons-flat .svg-3d-layer {
+  display: none;
+}
+
+body.icons-3d .svg-flat-layer {
+  display: none;
+}
+
+/* ==========================================================================
+   Data Tables (Admin & Order History)
+   ========================================================================== */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--rad-md);
+  border: 1px solid var(--afa-taupe-border);
+  background: var(--afa-porcelain-elevated);
+}
+
+.afa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  text-align: start;
+}
+
+.afa-table th {
+  padding: 13px 16px;
+  background: var(--afa-porcelain-tint);
+  color: var(--afa-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--afa-taupe-border);
+  white-space: nowrap;
+}
+
+.afa-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(197, 178, 167, 0.28);
+  vertical-align: middle;
+}
+
+.afa-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.afa-table tbody tr:hover {
+  background: rgba(244, 238, 231, 0.55);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints & Viewport Simulator Classes
+   ========================================================================== */
+@media (max-width: 1023px) {
+  .skel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .skel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vp-tablet .skel-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vp-mobile .skel-grid {
+  grid-template-columns: 1fr;
+}

@@ -1,0 +1,66 @@
+# AFAF EL ASLI — Provider-Neutral Production Deployment Topology
+# Requires external .env / secret manager (NO secrets hardcoded in this file).
+# Hosting jurisdiction must comply with Algerian Law 18-05 & Law 18-07/25-11 (OPEN-04).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - afaf_pg_data:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - afaf_internal
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      APP_VERSION: ${APP_VERSION:-0.8.0}
+      APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL (https://...) is required}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET (>=32 chars) is required}
+      CSRF_SECRET: ${CSRF_SECRET:?CSRF_SECRET (>=32 chars) is required}
+      DEFAULT_LOCALE: ${DEFAULT_LOCALE:-ar}
+      FEATURE_SIZE_ASSISTANT_AUTO: "false"
+      FEATURE_CIB_EDAHABIA_ENABLED: "false"
+      FEATURE_THIRD_PARTY_ANALYTICS: "false"
+      ALLOW_TEST_MOCK_PROVIDERS: "false"
+      DEBUG: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - afaf_media_storage:/app/storage/media
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - afaf_internal
+
+volumes:
+  afaf_pg_data:
+  afaf_media_storage:
+
+networks:
+  afaf_internal:
+    driver: bridge

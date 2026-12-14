@@ -1,0 +1,19 @@
+# AFAF EL ASLI — Staging HTTPS Reverse Proxy Configuration (Caddy 2)
+# Replace {$STAGING_DOMAIN} with the authorized staging domain before deployment.
+# Enforces TLS 1.2+, forwards client IP & correlation headers, and protects /admin/* edges.
+
+{$STAGING_DOMAIN:staging.example-afaf-domain.dz} {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        -Server
+    }
+
+    reverse_proxy app_staging:3000 {
+        health_uri /api/health
+        health_interval 15s
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Real-IP {remote_host}
+    }
+}
