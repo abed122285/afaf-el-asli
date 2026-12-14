@@ -330,9 +330,12 @@ export function renderStorefrontShell({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/assets/design-tokens.css?v=2">
+  <link rel="stylesheet" href="/assets/rtl.css?v=2">
+  <link rel="stylesheet" href="/assets/components.css?v=2">
   <link rel="stylesheet" href="/assets/vendor/lenis.css">
   <link rel="stylesheet" href="/assets/vendor/photoswipe.css">
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css">
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=2">
   <script src="/assets/vendor/lenis.min.js" defer></script>
   <script src="/assets/vendor/embla-carousel.umd.js" defer></script>
   <script src="/assets/atelier-client.js" defer></script>
