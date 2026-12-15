@@ -5,10 +5,12 @@ import {
   resolveLocale,
 } from "../../lib/i18n/index.mjs";
 import { escapeHtml } from "../../lib/security/session.mjs";
-import { isSafeExternalUrl, sanitizeHexColor } from "../../lib/security/headers.mjs";
+import { isSafeExternalUrl, sanitizeHexColor, getAnalyticsConfig } from "../../lib/security/headers.mjs";
 import { ABAYA_SIZES } from "../../lib/domain/state-machines.mjs";
 
 const MASTER_LOGO_PATH = "/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png";
+const WEB_LOGO_WEBP_PATH = "/assets/brand/afaf-logo-web.webp";
+const MONOGRAM_PNG_PATH = "/assets/brand/afaf-monogram-gold.png";
 const EDITORIAL_HERO_IMAGE = "/assets/editorial/hero-atelier.webp";
 const EDITORIAL_ABAYAS_IMAGE = "/assets/editorial/category-abayas.webp";
 const EDITORIAL_HIJABS_IMAGE = "/assets/editorial/category-hijabs.webp";
@@ -816,11 +818,20 @@ export function renderStorefrontShell({
     "Maison algérienne de mode modeste — abayas et hijabs confectionnés en atelier avec livraison vers 69 wilayas et paiement à la livraison.",
   );
 
+  const { ga4MeasurementId, metaPixelId } = getAnalyticsConfig();
+  const analyticsMetaTags = [
+    ga4MeasurementId ? `<meta name="afaf-ga4-id" content="${escapeHtml(ga4MeasurementId)}">` : "",
+    metaPixelId ? `<meta name="afaf-meta-pixel-id" content="${escapeHtml(metaPixelId)}">` : "",
+  ]
+    .filter(Boolean)
+    .join("\n  ");
+
   return `<!doctype html><html lang="${loc}" dir="${dir}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="${escapeHtml(csrfToken || "")}">
+  ${analyticsMetaTags}
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(resolvedDescription)}">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
@@ -843,30 +854,25 @@ export function renderStorefrontShell({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/assets/design-tokens.css?v=4">
-  <link rel="stylesheet" href="/assets/rtl.css?v=4">
-  <link rel="stylesheet" href="/assets/components.css?v=4">
+  <link rel="stylesheet" href="/assets/design-tokens.css?v=8">
+  <link rel="stylesheet" href="/assets/rtl.css?v=8">
+  <link rel="stylesheet" href="/assets/components.css?v=8">
   <link rel="stylesheet" href="/assets/vendor/lenis.css">
   <link rel="stylesheet" href="/assets/vendor/photoswipe.css">
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4">
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=8">
   <script src="/assets/vendor/lenis.min.js" defer></script>
   <script src="/assets/vendor/embla-carousel.umd.js" defer></script>
-  <script src="/assets/atelier-client.js?v=4" defer></script>
+  <script src="/assets/atelier-client.js?v=8" defer></script>
 </head>
 <body class="atelier-body" data-locale="${loc}" data-dir="${dir}">
   <div class="scroll-progress-bar" data-scroll-progress aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">${escapeHtml(pickText(loc, "انتقلي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
-  <div class="site-topline" role="region" aria-label="${escapeHtml(pickText(loc, "معلومات التوصيل والعملة", "Informations livraison et devise"))}">
-    <div class="container topline-inner">
-      <span>${escapeHtml(t.brand.topline)}</span>
-    </div>
-  </div>
   <header class="site-header" data-site-header>
     <div class="container header-inner">
       <div class="header-brand-group">
         <button type="button" class="icon-action mobile-menu-btn" data-mobile-menu-toggle aria-expanded="false" aria-controls="primary-nav-drawer" aria-label="${escapeHtml(pickText(loc, "فتح القائمة", "Ouvrir le menu"))}">${ICONS.menu}</button>
         <a class="brand-lockup" href="/${loc}" aria-label="${escapeHtml(t.brand.nameLatin)} — ${escapeHtml(t.brand.nameAr)}">
-          <img class="brand-mark" src="${MASTER_LOGO_PATH}" alt="AFAF EL ASLI" width="120" height="46" decoding="async">
+          <picture class="brand-monogram-pic"><source srcset="${WEB_LOGO_WEBP_PATH}" type="image/webp"><img class="brand-mark" src="${MONOGRAM_PNG_PATH}" alt="AF" width="56" height="38" fetchpriority="high" decoding="async"></picture><span class="brand-wordmark-side"><span class="brand-name-primary">${escapeHtml(pickText(loc, "عفاف الأصلي", "AFAF EL ASLI"))}</span><span class="brand-name-secondary">${escapeHtml(pickText(loc, "AFAF EL ASLI", "عفاف الأصلي"))}</span></span>
         </a>
       </div>
 
@@ -913,7 +919,7 @@ export function renderStorefrontShell({
         <div class="footer-brand-col">
           <div class="footer-logo-row">
             <a class="footer-brand-link" href="/${loc}" aria-label="${escapeHtml(t.brand.nameLatin)} — ${escapeHtml(t.brand.nameAr)}">
-              <img class="footer-brand-mark" src="${MASTER_LOGO_PATH}" alt="AFAF EL ASLI" width="120" height="46" loading="lazy" decoding="async">
+              <span class="footer-brand-lockup"><picture class="brand-monogram-pic"><source srcset="${WEB_LOGO_WEBP_PATH}" type="image/webp"><img class="footer-brand-mark" src="${MONOGRAM_PNG_PATH}" alt="AF" width="56" height="38" loading="lazy" decoding="async"></picture><span class="brand-wordmark-side brand-wordmark-side--footer"><span class="brand-name-primary">${escapeHtml(pickText(loc, "عفاف الأصلي", "AFAF EL ASLI"))}</span><span class="brand-name-secondary">${escapeHtml(pickText(loc, "AFAF EL ASLI", "عفاف الأصلي"))}</span></span></span>
             </a>
           </div>
           <p>${escapeHtml(footerTagline)}</p>
@@ -1040,7 +1046,7 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
 
   const heroArchInnerHtml = `<img class="hero-arch-img" src="${EDITORIAL_HERO_IMAGE}" alt="${escapeHtml(
     pickText(loc, "عفاف الأصلي — عباية حرير خمري مطرزة بالذهبي في فناء جزائري", "AFAF EL ASLI — Abaya en soie bordeaux brodée or dans un patio algérien"),
-  )}" width="960" height="1200" loading="eager" fetchpriority="high" decoding="async" data-parallax="0.16">`;
+  )}" width="960" height="1200" loading="eager" fetchpriority="high" decoding="async">`;
 
   const heroCaptionHtml = `<div class="visual-caption">${escapeHtml(pickText(loc, "ورشة عفاف الأصلي · الجزائر · DZD", "Atelier AFAF EL ASLI · Algérie · DZD"))}</div>`;
 
@@ -1060,7 +1066,7 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
         ${heroArchInnerHtml}
       </div>
       <div class="hero-stamp">
-        <img src="${MASTER_LOGO_PATH}" alt="AFAF EL ASLI" width="52" height="52" fetchpriority="high" decoding="async">
+        <picture><source srcset="${WEB_LOGO_WEBP_PATH}" type="image/webp"><img src="${MONOGRAM_PNG_PATH}" alt="AF" width="44" height="30" fetchpriority="high" decoding="async"></picture>
       </div>
       ${heroCaptionHtml}
       <div class="hero-cod-pill">

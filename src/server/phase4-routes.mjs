@@ -23,7 +23,10 @@ export async function handlePhase4Routes({
   // 1. Algeria Geo Reference APIs
   if (req.method === "GET" && pathname === "/api/geo/wilayas") {
     const data = await checkoutService.listWilayas();
-    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+    });
     res.end(JSON.stringify({ meta: ALGERIA_GEO_DATASET_META, ...data }));
     return true;
   }
@@ -31,7 +34,10 @@ export async function handlePhase4Routes({
   if (req.method === "GET" && pathname === "/api/geo/communes") {
     const wilayaCode = url.searchParams.get("wilaya") || "";
     const data = await checkoutService.listCommunes(wilayaCode);
-    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+    });
     res.end(JSON.stringify({ meta: ALGERIA_GEO_DATASET_META, ...data }));
     return true;
   }

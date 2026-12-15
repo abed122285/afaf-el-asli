@@ -42,13 +42,26 @@ export class CheckoutOrderService {
   async ensureInitialized() {
     if (this._initialized) return;
     await this.db.init();
-    await this.db.run("import_geo", {
-      wilayas: VERIFIED_ALGERIA_WILAYAS,
-      communes: VERIFIED_WILAYA_CHIEF_COMMUNES,
-    });
-    await this.syncCatalogToDb();
     const isTestEnv = String(process.env.NODE_ENV || "").toLowerCase() === "test";
     const isPostgres = String(process.env.DATABASE_URL || "").startsWith("postgres");
+    let skipGeoImport = false;
+    if (isPostgres) {
+      try {
+        const existing16 = await this.db.run("list_communes", { wilayaCode: "16" });
+        if (existing16 && Array.isArray(existing16.communes) && existing16.communes.length >= 50) {
+          skipGeoImport = true;
+        }
+      } catch {
+        skipGeoImport = false;
+      }
+    }
+    if (!skipGeoImport) {
+      await this.db.run("import_geo", {
+        wilayas: VERIFIED_ALGERIA_WILAYAS,
+        communes: VERIFIED_WILAYA_CHIEF_COMMUNES,
+      });
+    }
+    await this.syncCatalogToDb();
     if (!isTestEnv && isPostgres) {
       await this.ensureDefaultCodDeliveryZones();
     }

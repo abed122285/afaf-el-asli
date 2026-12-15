@@ -33,23 +33,55 @@ export function safeDecodeURIComponent(value) {
   }
 }
 
-export function applySecurityHeaders(res, { isProdLike = false, correlationId = null, req = null } = {}) {
+const GA4_ID_RE = /^G-[A-Z0-9]{4,20}$/;
+const META_PIXEL_ID_RE = /^[0-9]{6,22}$/;
+
+export function getAnalyticsConfig(env = process.env) {
+  const rawGa4 = String(env?.GA4_MEASUREMENT_ID || "").trim().toUpperCase();
+  const rawPixel = String(env?.META_PIXEL_ID || "").trim();
+  return Object.freeze({
+    ga4MeasurementId: GA4_ID_RE.test(rawGa4) ? rawGa4 : "",
+    metaPixelId: META_PIXEL_ID_RE.test(rawPixel) ? rawPixel : "",
+  });
+}
+
+export function buildContentSecurityPolicy(env = process.env) {
+  const { ga4MeasurementId, metaPixelId } = getAnalyticsConfig(env);
+  const scriptSrc = ["'self'"];
+  const connectSrc = ["'self'", "blob:", "data:"];
+  const imgSrc = ["'self'", "data:", "blob:", "https:"];
+
+  if (ga4MeasurementId) {
+    scriptSrc.push("https://www.googletagmanager.com");
+    connectSrc.push(
+      "https://www.google-analytics.com",
+      "https://region1.google-analytics.com",
+      "https://analytics.google.com",
+      "https://www.googletagmanager.com",
+    );
+  }
+  if (metaPixelId) {
+    scriptSrc.push("https://connect.facebook.net");
+    connectSrc.push("https://www.facebook.com", "https://connect.facebook.net");
+  }
+
+  return [
+    "default-src 'self'",
+    `img-src ${imgSrc.join(" ")}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    `script-src ${scriptSrc.join(" ")}`,
+    "font-src 'self' https://fonts.gstatic.com",
+    `connect-src ${connectSrc.join(" ")}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+export function applySecurityHeaders(res, { isProdLike = false, correlationId = null, req = null, env = process.env } = {}) {
   const enforceHsts = Boolean(isProdLike || isHttpsOrProdLike(req));
-  res.setHeader(
-    "Content-Security-Policy",
-    [
-      "default-src 'self'",
-      "img-src 'self' data: blob: https:",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "script-src 'self'",
-      "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' blob: data:",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'none'",
-    ].join("; "),
-  );
+  res.setHeader("Content-Security-Policy", buildContentSecurityPolicy(env));
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");

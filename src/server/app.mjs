@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,7 +38,9 @@ import { handlePhase6Routes } from "./phase6-routes.mjs";
 import { AdminBackOfficeService } from "../lib/admin/service.mjs";
 import { createStructuredLogger } from "../lib/observability/logger.mjs";
 import { handlePhase7Routes } from "./phase7-routes.mjs";
-import { applySecurityHeaders, getClientIp, isHttpsOrProdLike, safeDecodeURIComponent } from "../lib/security/headers.mjs";
+import { applySecurityHeaders, getClientIp, isHttpsOrProdLike, safeDecodeURIComponent,
+  buildContentSecurityPolicy,
+} from "../lib/security/headers.mjs";
 import { handleCommerceRoutes } from "./commerce-routes.mjs";
 import { handleSeoRoutes } from "./seo-routes.mjs";
 import { createStatelessBridge } from "./stateless-bridge.mjs";
@@ -65,6 +67,10 @@ const LOGO_PATH = join(
   "brand",
   "AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png",
 );
+const LOGO_WEBP_PATH = join(PROJECT_ROOT, "public", "assets", "brand", "afaf-logo-web.webp");
+const LOGO_WEBP_BYTES = existsSync(LOGO_WEBP_PATH) ? readFileSync(LOGO_WEBP_PATH) : null;
+const LOGO_MONOGRAM_PNG_PATH = join(PROJECT_ROOT, "public", "assets", "brand", "afaf-monogram-gold.png");
+const LOGO_MONOGRAM_PNG_BYTES = existsSync(LOGO_MONOGRAM_PNG_PATH) ? readFileSync(LOGO_MONOGRAM_PNG_PATH) : null;
 const TOKENS_CSS = readFileSync(
   join(PROJECT_ROOT, "src", "design-system", "design-tokens.css"),
   "utf8",
@@ -220,10 +226,7 @@ function setSecurityHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader(
-    "Content-Security-Policy",
-    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self'; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
-  );
+  res.setHeader("Content-Security-Policy", buildContentSecurityPolicy());
 }
 
 function buildCookieString(name, value, { maxAge = null, req = null } = {}) {
@@ -477,33 +480,44 @@ export function createRequestHandler({
     const cookies = parseCookies(req.headers.cookie);
 
     // 1. Static approved immutable logo & Atelier Wine design system CSS
-    if (req.method === "GET" && pathname === "/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png") {
-      res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" });
-      res.end(LOGO_BYTES);
+    if ((req.method === "GET" || req.method === "HEAD") && pathname === "/assets/brand/afaf-logo-web.webp" && LOGO_WEBP_BYTES) {
+      res.writeHead(200, {
+        "Content-Type": "image/webp",
+        "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
+      });
+      res.end(req.method === "HEAD" ? "" : LOGO_WEBP_BYTES);
+      return;
+    }
+    if ((req.method === "GET" || req.method === "HEAD") && pathname === "/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png") {
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000",
+      });
+      res.end(req.method === "HEAD" ? "" : LOGO_BYTES);
       return;
     }
     if (req.method === "GET" && pathname === "/assets/design-tokens.css") {
-      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8" });
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
       res.end(TOKENS_CSS);
       return;
     }
     if (req.method === "GET" && pathname === "/assets/rtl.css") {
-      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8" });
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
       res.end(RTL_CSS);
       return;
     }
     if (req.method === "GET" && pathname === "/assets/components.css") {
-      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8" });
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
       res.end(COMPONENTS_CSS);
       return;
     }
     if (req.method === "GET" && pathname === "/assets/atelier-wine-v2.css") {
-      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
       res.end(ATELIER_V2_CSS);
       return;
     }
     if (req.method === "GET" && pathname === "/assets/atelier-client.js") {
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
       res.end(ATELIER_CLIENT_JS);
       return;
     }
@@ -1450,7 +1464,17 @@ export function createRequestHandler({
         reviewsSummary: null,
         sizeAssistantStatus: detail.sizeAssistant,
       });
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      const isAnonPdp = !customer && !cookies.afaf_guest_cart && !cookies.afaf_guest_wishlist && !cookies.afaf_staff_session;
+      res.writeHead(
+        200,
+        isAnonPdp
+          ? {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+              Vary: "Accept-Encoding, Cookie",
+            }
+          : { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" },
+      );
       res.end(
         renderStorefrontShell({
           locale: loc,
@@ -1579,7 +1603,26 @@ export function createRequestHandler({
             ? "/tracking"
             : `/${section}`;
 
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      const CACHEABLE_SECTIONS = new Set([
+        "home", "abayas", "hijabs", "story", "contact", "faq", "legal",
+        "policies/terms", "policies/privacy", "policies/delivery", "policies/returns",
+      ]);
+      const isAnonPublicSection =
+        CACHEABLE_SECTIONS.has(section) &&
+        !customer &&
+        !cookies.afaf_guest_cart &&
+        !cookies.afaf_guest_wishlist &&
+        !cookies.afaf_staff_session;
+      res.writeHead(
+        200,
+        isAnonPublicSection
+          ? {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+              Vary: "Accept-Encoding, Cookie",
+            }
+          : { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" },
+      );
       res.end(
         renderStorefrontShell({
           locale: loc,

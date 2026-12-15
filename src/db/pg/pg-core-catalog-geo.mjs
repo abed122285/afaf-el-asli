@@ -70,12 +70,13 @@ export async function handleCoreCatalogGeo(command, payload, pool) {
     case "import_geo": {
       const wilayas = Array.isArray(payload.wilayas) ? payload.wilayas : [];
       const communes = Array.isArray(payload.communes) ? payload.communes : [];
+      const nowIso = utcNowIso();
       return withTransaction(pool, async (client) => {
-        for (const w of wilayas) {
+        if (wilayas.length > 0) {
           await client.query(
             `INSERT INTO algeria_wilayas
                (code, name_ar, name_fr, is_transition_wilaya, parent_wilaya_code, dataset_source, dataset_version, retrieved_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::boolean[], $5::text[], $6::text[], $7::text[], $8::timestamptz[])
              ON CONFLICT (code) DO UPDATE SET
                name_ar = EXCLUDED.name_ar,
                name_fr = EXCLUDED.name_fr,
@@ -85,22 +86,22 @@ export async function handleCoreCatalogGeo(command, payload, pool) {
                dataset_version = EXCLUDED.dataset_version,
                retrieved_at = EXCLUDED.retrieved_at`,
             [
-              w.code,
-              w.nameAr,
-              w.nameFr,
-              Boolean(w.isTransitionWilaya),
-              w.parentWilayaCode || null,
-              w.datasetSource,
-              w.datasetVersion,
-              w.retrievedAt || utcNowIso(),
+              wilayas.map((w) => w.code),
+              wilayas.map((w) => w.nameAr),
+              wilayas.map((w) => w.nameFr),
+              wilayas.map((w) => Boolean(w.isTransitionWilaya)),
+              wilayas.map((w) => w.parentWilayaCode || null),
+              wilayas.map((w) => w.datasetSource || "JORADP"),
+              wilayas.map((w) => w.datasetVersion || "DZ-2026.06-69W"),
+              wilayas.map((w) => w.retrievedAt || nowIso),
             ],
           );
         }
-        for (const c of communes) {
+        if (communes.length > 0) {
           await client.query(
             `INSERT INTO algeria_communes
                (code, wilaya_code, name_ar, name_fr, dataset_source, dataset_version, retrieved_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::timestamptz[])
              ON CONFLICT (code) DO UPDATE SET
                wilaya_code = EXCLUDED.wilaya_code,
                name_ar = EXCLUDED.name_ar,
@@ -109,13 +110,13 @@ export async function handleCoreCatalogGeo(command, payload, pool) {
                dataset_version = EXCLUDED.dataset_version,
                retrieved_at = EXCLUDED.retrieved_at`,
             [
-              c.code,
-              c.wilayaCode,
-              c.nameAr,
-              c.nameFr,
-              c.datasetSource,
-              c.datasetVersion,
-              c.retrievedAt || utcNowIso(),
+              communes.map((c) => c.code),
+              communes.map((c) => c.wilayaCode),
+              communes.map((c) => c.nameAr),
+              communes.map((c) => c.nameFr),
+              communes.map((c) => c.datasetSource || "kossa/algerian-cities-api"),
+              communes.map((c) => c.datasetVersion || "DZ-2026.06-69W"),
+              communes.map((c) => c.retrievedAt || nowIso),
             ],
           );
         }

@@ -1,3 +1,4 @@
+import { RAW_ALGERIA_COMMUNES_1541 } from "./algeria-communes.mjs";
 /**
  * Authoritative Algeria Administrative Reference (Phase 4)
  *
@@ -19,7 +20,7 @@ export const ALGERIA_GEO_DATASET_META = Object.freeze({
   retrievedAt: "2026-12-08T16:33:00Z",
   totalWilayas: 69,
   totalOfficialCommunes: 1541,
-  communesImportedByDefault: 98,
+  communesImportedByDefault: 1541,
 });
 
 const RAW_WILAYAS = [
@@ -141,73 +142,21 @@ export function normalizeAlgerianPhone(rawInput) {
   return `+213${national}`;
 }
 
-// Major additional urban communes for high-traffic wilayas (complementing all 69 official chef-lieu communes)
-const EXTRA_URBAN_COMMUNES = [
-  // 16 - Alger
-  ["1602", "16", "سيدي امحمد", "Sidi M'Hamed"],
-  ["1603", "16", "حيدرة", "Hydra"],
-  ["1604", "16", "بئر مراد رايس", "Bir Mourad Raïs"],
-  ["1605", "16", "القبة", "Kouba"],
-  ["1606", "16", "باب الزوار", "Bab Ezzouar"],
-  ["1607", "16", "الشراقة", "Chéraga"],
-  ["1608", "16", "دالي إبراهيم", "Dely Ibrahim"],
-  ["1609", "16", "بوزريعة", "Bouzaréah"],
-  ["1610", "16", "الرويبة", "Rouïba"],
-  ["1611", "16", "الحراش", "El Harrach"],
-  ["1612", "16", "درارية", "Draria"],
-  // 31 - Oran
-  ["3102", "31", "بئر الجير", "Bir El Djir"],
-  ["3103", "31", "السانية", "Es Senia"],
-  ["3104", "31", "أرزيو", "Arzew"],
-  // 25 - Constantine
-  ["2502", "25", "الخروب", "El Khroub"],
-  ["2503", "25", "حامة بوزيان", "Hamma Bouziane"],
-  // 19 - Sétif
-  ["1902", "19", "العلمة", "El Eulma"],
-  // 15 - Tizi Ouzou
-  ["1502", "15", "عزازقة", "Azazga"],
-  ["1503", "15", "ذراع بن خدة", "Draâ Ben Khedda"],
-  ["1504", "15", "تيقزيرت", "Tigzirt"],
-  // 06 - Béjaïa
-  ["0602", "06", "أقبو", "Akbou"],
-  ["0603", "06", "الخراطة", "Kherrata"],
-  // 09 - Blida
-  ["0902", "09", "بوفاريك", "Boufarik"],
-  ["0903", "09", "أولاد يعيش", "Ouled Yaïch"],
-  // 35 - Boumerdès
-  ["3502", "35", "بودواو", "Boudouaou"],
-  ["3503", "35", "برج منايل", "Bordj Menaïel"],
-  ["3504", "35", "عمال", "Ammal"],
-  // 23 - Annaba
-  ["2302", "23", "البوني", "El Bouni"],
-  // 13 - Tlemcen
-  ["1302", "13", "مغنية", "Maghnia"],
-];
-
-export const VERIFIED_WILAYA_CHIEF_COMMUNES = Object.freeze([
-  ...RAW_WILAYAS.map(([wilayaCode, nameAr, nameFr]) =>
-    Object.freeze({
-      code: `${wilayaCode}01`,
-      wilayaCode,
-      nameAr: wilayaCode === "16" ? "الجزائر الوسطى" : nameAr,
-      nameFr: wilayaCode === "16" ? "Alger Centre" : nameFr,
-      datasetSource: ALGERIA_GEO_DATASET_META.datasetSource,
-      datasetVersion: ALGERIA_GEO_DATASET_META.datasetVersion,
-      retrievedAt: ALGERIA_GEO_DATASET_META.retrievedAt,
-    }),
-  ),
-  ...EXTRA_URBAN_COMMUNES.map(([code, wilayaCode, nameAr, nameFr]) =>
+export const VERIFIED_ALGERIA_COMMUNES = Object.freeze(
+  RAW_ALGERIA_COMMUNES_1541.map(([code, wilayaCode, nameAr, nameFr]) =>
     Object.freeze({
       code,
       wilayaCode,
       nameAr,
       nameFr,
-      datasetSource: ALGERIA_GEO_DATASET_META.datasetSource,
+      datasetSource: "kossa/algerian-cities-api + " + ALGERIA_GEO_DATASET_META.datasetSource,
       datasetVersion: ALGERIA_GEO_DATASET_META.datasetVersion,
       retrievedAt: ALGERIA_GEO_DATASET_META.retrievedAt,
     }),
   ),
-]);
+);
+
+export const VERIFIED_WILAYA_CHIEF_COMMUNES = VERIFIED_ALGERIA_COMMUNES;
 
 const CENTER_WILAYAS = new Set(["09", "10", "15", "26", "35", "42"]);
 const NORTH_MAJOR_WILAYAS = new Set([
