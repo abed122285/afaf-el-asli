@@ -2805,3 +2805,356 @@ model-viewer {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   11. Admin Panel Pro Controls & Interactive 3D Motion Runtime (v4)
+       Palette: #64283E #F4EEE7 #C5B2A7 #382B29 #B18B56 #E4D0AE #FFFCF8
+       Hallmark: zero transition:all, GPU-only motion, overflow-x:clip,
+                 >=44px touch targets, 16px mobile inputs, reduced-motion
+   ========================================================================== */
+
+/* Transparent Brand Logo (Zero Dark Box, Zero Subtitle Under Logo) */
+.aw-login-logo-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-1) 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.aw-brand-lockup--logo-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: var(--touch-min);
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.aw-brand-logo,
+.aw-brand-logo--login,
+.aw-brand-logo--sidebar {
+  display: block;
+  object-fit: contain;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+.aw-brand-logo--login {
+  height: 64px;
+  width: auto;
+  max-width: 220px;
+}
+
+.aw-brand-logo--sidebar {
+  height: 46px;
+  width: auto;
+  max-width: 184px;
+}
+
+/* Catalog Row Actions (Edit + Archive) */
+.aw-row-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* Product Editor Edit-Mode Banner */
+.aw-edit-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--rad-md);
+  border: 1px solid rgba(100, 40, 62, 0.28);
+  background-color: var(--afa-bordeaux-soft);
+  color: var(--afa-espresso);
+}
+
+.aw-edit-banner[hidden] {
+  display: none;
+}
+
+.aw-edit-banner-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+/* Real Color Picker + 8 Luxury Swatch Presets */
+.aw-color-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.aw-color-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-block-start: var(--sp-2);
+}
+
+.aw-color-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-min);
+  padding: 4px 12px 4px 6px;
+  border-radius: var(--rad-md);
+  border: 1px solid var(--afa-border-strong);
+  background-color: var(--afa-ivory);
+  cursor: pointer;
+}
+
+.aw-color-input {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--afa-border-strong);
+  border-radius: 6px;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.aw-color-hex-readout {
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--afa-espresso);
+  letter-spacing: 0.03em;
+}
+
+.aw-color-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  flex: 1 1 260px;
+}
+
+.aw-color-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--touch-min);
+  padding: 6px 12px;
+  border-radius: var(--rad-pill);
+  border: 1px solid var(--afa-border-strong);
+  background-color: var(--afa-porcelain);
+  color: var(--afa-espresso);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-atelier),
+              opacity var(--dur-press) var(--ease-atelier),
+              border-color var(--dur-fast) var(--ease-atelier),
+              background-color var(--dur-fast) var(--ease-atelier);
+}
+
+.aw-color-preset-btn:hover {
+  border-color: var(--afa-bordeaux);
+  background-color: var(--afa-ivory);
+}
+
+.aw-color-preset-btn:active {
+  transform: scale(0.97);
+}
+
+.aw-color-preset-btn.is-active,
+.aw-color-preset-btn[aria-pressed="true"] {
+  border-color: var(--afa-bordeaux);
+  background-color: var(--afa-bordeaux-soft);
+  color: var(--afa-bordeaux);
+  box-shadow: 0 0 0 1px var(--afa-bordeaux);
+}
+
+.aw-color-swatch-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(56, 43, 41, 0.25);
+  flex-shrink: 0;
+}
+
+.aw-color-names-grid {
+  margin-block-start: var(--sp-1);
+}
+
+/* Optional Stock Toggle Panel */
+.aw-stock-panel {
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--rad-md);
+  border: 1px solid var(--afa-border);
+  background-color: var(--afa-porcelain);
+  justify-content: center;
+}
+
+.aw-stock-toggle {
+  min-height: var(--touch-min);
+  font-weight: 600;
+  color: var(--afa-espresso);
+}
+
+.aw-stock-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--afa-bordeaux);
+  flex-shrink: 0;
+}
+
+.aw-stock-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block-start: var(--sp-2);
+}
+
+.aw-stock-input-wrap[hidden],
+.aw-field-hint[hidden],
+.aw-size-grid[hidden] {
+  display: none;
+}
+
+.aw-field-hint {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--afa-ink-secondary);
+}
+
+/* Interactive 3D Perspective Tilt + Specular Sheen, Parallax, Reveals & Progress Bar */
+.scroll-progress-bar {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 3px;
+  z-index: calc(var(--z-sticky) + 10);
+  background: linear-gradient(90deg, var(--afa-bordeaux) 0%, var(--afa-gold) 65%, var(--afa-champagne) 100%);
+  transform: scaleX(0);
+  transform-origin: 0% 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+[dir="rtl"] .scroll-progress-bar {
+  transform-origin: 100% 50%;
+}
+
+[data-tilt-3d] {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 220ms var(--ease-atelier);
+}
+
+[data-tilt-3d].is-tilting {
+  transition: transform 80ms linear;
+}
+
+.tilt-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 260px at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 252, 248, 0.28) 0%,
+    rgba(228, 208, 174, 0.12) 38%,
+    rgba(255, 252, 248, 0) 72%
+  );
+  transition: opacity 220ms var(--ease-atelier);
+}
+
+[data-tilt-3d].is-tilting .tilt-sheen {
+  opacity: 1;
+}
+
+[data-parallax] {
+  will-change: transform;
+}
+
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition: opacity 520ms var(--ease-atelier),
+              transform 520ms var(--ease-atelier);
+}
+
+[data-reveal].is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Interactive Size Guide Modal */
+[data-size-guide-modal] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background-color: rgba(56, 43, 41, 0.54);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-atelier);
+}
+
+[data-size-guide-modal][hidden] {
+  display: none;
+}
+
+[data-size-guide-modal].is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.is-modal-open {
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .aw-color-preset-btn {
+    min-height: var(--touch-min);
+    font-size: 0.82rem;
+  }
+
+  .aw-row-actions {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  [data-tilt-3d],
+  [data-parallax],
+  .scroll-progress-bar {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .tilt-sheen {
+    display: none !important;
+  }
+}

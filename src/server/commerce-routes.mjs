@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
+import { validateVariantAttributes } from "../lib/domain/state-machines.mjs";
 import { normalizeAlgerianPhone } from "../lib/geo/algeria.mjs";
 import { normalizeSearchText } from "../lib/i18n/index.mjs";
 import { hashPassword } from "../lib/security/password.mjs";
@@ -9,6 +10,7 @@ import { getClientIp, isHttpsOrProdLike } from "../lib/security/headers.mjs";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SUPPORTED_LOCALES = new Set(["ar", "fr"]);
 const ALLOWED_PRODUCT_STATUSES = new Set(["DRAFT", "PUBLISHED", "ARCHIVED"]);
+const ALLOWED_CATEGORIES = new Set(["abayas", "hijabs"]);
 const ALLOWED_MEDIA_TYPES = new Set(["IMAGE", "DETAIL_IMAGE", "VIDEO", "SEQ_360"]);
 const ALLOWED_IMAGE_DATA_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_IMAGE_BINARY_BYTES = Math.floor(2.5 * 1024 * 1024); // 2.5 MB decoded image limit
@@ -385,6 +387,22 @@ function findProductById(catalog, productId) {
   return listCatalogProducts(catalog).find((p) => p.id === productId) || null;
 }
 
+function formatAdminProduct(p) {
+  return {
+    id: p.id,
+    slug: p.slug,
+    categorySlug: p.categorySlug,
+    status: p.status,
+    basePriceCentimes: p.basePriceCentimes,
+    currencyCode: p.currencyCode || "DZD",
+    hasVerifiedDetails: Boolean(p.hasVerifiedDetails),
+    translations: p.translations,
+    variants: Array.isArray(p.variants) ? p.variants : [],
+    media: Array.isArray(p.media) ? p.media.map((m) => ({ ...m, url: m.url || m.storageKey })) : [],
+    createdAt: p.createdAt,
+  };
+}
+
 function buildTrackingVerificationError() {
   return {
     error: "TRACKING_VERIFICATION_REQUIRED",
@@ -616,19 +634,10 @@ export async function handleCommerceRoutes(ctx) {
     );
     if (!staff) return true;
 
-    const products = listCatalogProducts(catalog).map((p) => ({
-      id: p.id,
-      slug: p.slug,
-      categorySlug: p.categorySlug,
-      status: p.status,
-      basePriceCentimes: p.basePriceCentimes,
-      currencyCode: p.currencyCode || "DZD",
-      hasVerifiedDetails: Boolean(p.hasVerifiedDetails),
-      translations: p.translations,
-      variants: Array.isArray(p.variants) ? p.variants : [],
-      media: Array.isArray(p.media) ? p.media.map((m) => ({ ...m, url: m.url || m.storageKey })) : [],
-      createdAt: p.createdAt,
-    }));
+    if (statelessBridge?.enabled) {
+      await (statelessBridge.ensureCatalogHydrated?.({ force: true }) ?? statelessBridge.hydrateCatalogIfStale?.({ force: true }));
+    }
+    const products = listCatalogProducts(catalog).map(formatAdminProduct);
 
     respondJson(res, sendJson, 200, {
       total: products.length,
@@ -638,9 +647,47 @@ export async function handleCommerceRoutes(ctx) {
   }
 
   // ---------------------------------------------------------------------------
-  // 3b. PATCH /api/admin/products/:id
+  // 3a-ii. GET /api/admin/products/:id
   // ---------------------------------------------------------------------------
   const adminProductMatch = pathname.match(/^\/api\/admin\/products\/([^/]+)$/);
+  if (req.method === "GET" && adminProductMatch) {
+    const staff = await verifyStaffGuard(
+      requireStaff,
+      req,
+      res,
+      sendJson,
+      CATALOG_READ_PERMISSION,
+    );
+    if (!staff) return true;
+
+    let productId;
+    try {
+      productId = decodeURIComponent(adminProductMatch[1]);
+    } catch {
+      respondJson(res, sendJson, 400, { error: "INVALID_PRODUCT_ID" });
+      return true;
+    }
+
+    if (statelessBridge?.enabled) {
+      await (statelessBridge.ensureCatalogHydrated?.({ force: true }) ?? statelessBridge.hydrateCatalogIfStale?.({ force: true }));
+    }
+
+    const product = findProductById(catalog, productId);
+    if (!product) {
+      respondJson(res, sendJson, 404, { error: "PRODUCT_NOT_FOUND" });
+      return true;
+    }
+
+    respondJson(res, sendJson, 200, {
+      ok: true,
+      product: formatAdminProduct(product),
+    });
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3b. PATCH /api/admin/products/:id
+  // ---------------------------------------------------------------------------
   if (req.method === "PATCH" && adminProductMatch) {
     const staff = await verifyStaffGuard(
       requireStaff,
@@ -660,6 +707,10 @@ export async function handleCommerceRoutes(ctx) {
       return true;
     }
 
+    if (statelessBridge?.enabled) {
+      await (statelessBridge.ensureCatalogHydrated?.({ force: true }) ?? statelessBridge.hydrateCatalogIfStale?.({ force: true }));
+    }
+
     const product = findProductById(catalog, productId);
     if (!product) {
       respondJson(res, sendJson, 404, { error: "PRODUCT_NOT_FOUND" });
@@ -670,6 +721,20 @@ export async function handleCommerceRoutes(ctx) {
     if (!body) return true;
 
     const updates = {};
+
+    if (body.categorySlug !== undefined) {
+      const normalizedCategory =
+        typeof body.categorySlug === "string" ? body.categorySlug.trim().toLowerCase() : "";
+      if (!ALLOWED_CATEGORIES.has(normalizedCategory)) {
+        respondJson(res, sendJson, 400, {
+          error: "VALIDATION_ERROR",
+          field: "categorySlug",
+          message: "categorySlug must be 'abayas' or 'hijabs'",
+        });
+        return true;
+      }
+      updates.categorySlug = normalizedCategory;
+    }
 
     if (body.status !== undefined) {
       if (typeof body.status !== "string" || !ALLOWED_PRODUCT_STATUSES.has(body.status)) {
@@ -781,18 +846,235 @@ export async function handleCommerceRoutes(ctx) {
       }
     }
 
+    const effectiveCategorySlug = updates.categorySlug ?? product.categorySlug;
+    const ownOldVariants = Array.isArray(product.variants) ? [...product.variants] : [];
+    const ownOldSkus = new Set(
+      ownOldVariants.map((v) => String(v.sku || "").trim().toUpperCase()).filter(Boolean),
+    );
+    const existingById = new Map(ownOldVariants.map((v) => [v.id, v]));
+    const existingBySku = new Map(
+      ownOldVariants
+        .filter((v) => v.sku)
+        .map((v) => [String(v.sku).trim().toUpperCase(), v]),
+    );
+
+    if (body.variants !== undefined) {
+      if (!Array.isArray(body.variants) || body.variants.length === 0) {
+        respondJson(res, sendJson, 400, {
+          error: "VALIDATION_ERROR",
+          field: "variants",
+          message: "variants must be a non-empty array",
+        });
+        return true;
+      }
+
+      const preparedVariants = [];
+      const seenNewSkus = new Set();
+
+      for (let i = 0; i < body.variants.length; i += 1) {
+        const rawV = body.variants[i];
+        if (!rawV || typeof rawV !== "object" || Array.isArray(rawV)) {
+          respondJson(res, sendJson, 400, {
+            error: "VALIDATION_ERROR",
+            field: `variants[${i}]`,
+            message: "Each variant must be an object",
+          });
+          return true;
+        }
+
+        const colorCode = String(rawV.colorCode ?? "").trim().toLowerCase() || "default";
+        let normalizedAbayaSize = null;
+        if (effectiveCategorySlug === "abayas") {
+          const parsedSize =
+            typeof rawV.abayaSize === "string" && rawV.abayaSize.trim() !== ""
+              ? Number(rawV.abayaSize)
+              : rawV.abayaSize;
+          normalizedAbayaSize = parsedSize ?? null;
+        } else {
+          normalizedAbayaSize =
+            rawV.abayaSize === "" || rawV.abayaSize === undefined ? null : rawV.abayaSize;
+        }
+
+        const attributes = rawV.attributes ?? {};
+        try {
+          validateVariantAttributes({
+            categorySlug: effectiveCategorySlug,
+            abayaSize: normalizedAbayaSize,
+            attributes,
+          });
+        } catch (err) {
+          respondJson(res, sendJson, 400, {
+            error: "VALIDATION_ERROR",
+            field: `variants[${i}].abayaSize`,
+            message: err?.message || "Invalid variant attributes",
+          });
+          return true;
+        }
+
+        const rawSkuInput = typeof rawV.sku === "string" ? rawV.sku.trim().toUpperCase() : "";
+        const generatedPrefix = `AFAF-${effectiveCategorySlug === "hijabs" ? "HIJ" : "ABY"}-${String(product.slug || "PRD")
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, "-")
+          .slice(0, 14)}`;
+        const sku =
+          rawSkuInput ||
+          `${generatedPrefix}-${colorCode.toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 8) || "STD"}-${
+            effectiveCategorySlug === "abayas" ? normalizedAbayaSize : "UNI"
+          }`;
+
+        if (seenNewSkus.has(sku)) {
+          respondJson(res, sendJson, 400, {
+            error: "DUPLICATE_SKU",
+            field: `variants[${i}].sku`,
+            message: `DUPLICATE_SKU: '${sku}' appears more than once in variants payload`,
+          });
+          return true;
+        }
+        if (catalog?.skus instanceof Set && catalog.skus.has(sku) && !ownOldSkus.has(sku)) {
+          respondJson(res, sendJson, 400, {
+            error: "DUPLICATE_SKU",
+            field: `variants[${i}].sku`,
+            message: `DUPLICATE_SKU: '${sku}' already exists on another product`,
+          });
+          return true;
+        }
+        seenNewSkus.add(sku);
+
+        const matchedExisting =
+          (rawV.id && existingById.get(rawV.id)) || existingBySku.get(sku) || null;
+        const onHandRaw =
+          rawV.onHand !== undefined
+            ? rawV.onHand
+            : rawV.stock !== undefined
+              ? rawV.stock
+              : matchedExisting?.onHand ?? 0;
+        const reservedRaw =
+          rawV.reserved !== undefined ? rawV.reserved : matchedExisting?.reserved ?? 0;
+
+        if (
+          !Number.isInteger(onHandRaw) ||
+          onHandRaw < 0 ||
+          !Number.isInteger(reservedRaw) ||
+          reservedRaw < 0 ||
+          reservedRaw > onHandRaw
+        ) {
+          respondJson(res, sendJson, 400, {
+            error: "VALIDATION_ERROR",
+            field: `variants[${i}].onHand`,
+            message: "Invalid inventory counts: require integers with 0 <= reserved <= onHand",
+          });
+          return true;
+        }
+
+        const priceOverride =
+          rawV.priceOverrideCentimes === undefined
+            ? matchedExisting?.priceOverrideCentimes ?? null
+            : rawV.priceOverrideCentimes;
+        if (priceOverride !== null && (!Number.isSafeInteger(priceOverride) || priceOverride < 0)) {
+          respondJson(res, sendJson, 400, {
+            error: "VALIDATION_ERROR",
+            field: `variants[${i}].priceOverrideCentimes`,
+            message: "priceOverrideCentimes must be null or a non-negative integer",
+          });
+          return true;
+        }
+
+        preparedVariants.push({
+          id: typeof rawV.id === "string" && rawV.id.trim() ? rawV.id.trim() : matchedExisting?.id || randomUUID(),
+          sku,
+          colorCode,
+          colorHex:
+            rawV.colorHex !== undefined ? rawV.colorHex || null : matchedExisting?.colorHex ?? null,
+          colorNameAr:
+            rawV.colorNameAr !== undefined ? String(rawV.colorNameAr || "") : matchedExisting?.colorNameAr || "",
+          colorNameFr:
+            rawV.colorNameFr !== undefined ? String(rawV.colorNameFr || "") : matchedExisting?.colorNameFr || "",
+          abayaSize: effectiveCategorySlug === "abayas" ? normalizedAbayaSize : null,
+          attributes,
+          priceOverrideCentimes: priceOverride,
+          onHand: onHandRaw,
+          reserved: reservedRaw,
+          isActive: rawV.isActive !== false,
+        });
+      }
+
+      updates.variants = preparedVariants;
+    } else if (updates.categorySlug !== undefined && updates.categorySlug !== product.categorySlug) {
+      for (const existingV of ownOldVariants) {
+        try {
+          validateVariantAttributes({
+            categorySlug: effectiveCategorySlug,
+            abayaSize: existingV.abayaSize ?? null,
+            attributes: existingV.attributes ?? {},
+          });
+        } catch (err) {
+          respondJson(res, sendJson, 400, {
+            error: "VALIDATION_ERROR",
+            field: "categorySlug",
+            message: `Existing variants are incompatible with category '${effectiveCategorySlug}': ${err?.message || "invalid attributes"}. Pass updated variants in the same request.`,
+          });
+          return true;
+        }
+      }
+    }
+
     if (Object.keys(updates).length === 0) {
       respondJson(res, sendJson, 400, {
         error: "NO_UPDATABLE_FIELDS",
-        message: "Provide at least one allowed field: status, basePriceCentimes, hasVerifiedDetails, translations",
+        message:
+          "Provide at least one allowed field: categorySlug, status, basePriceCentimes, hasVerifiedDetails, translations, variants",
       });
       return true;
     }
 
+    const previousCategorySlug = product.categorySlug;
+    if (updates.categorySlug !== undefined) product.categorySlug = updates.categorySlug;
     if (updates.status !== undefined) product.status = updates.status;
     if (updates.basePriceCentimes !== undefined) product.basePriceCentimes = updates.basePriceCentimes;
     if (updates.hasVerifiedDetails !== undefined) product.hasVerifiedDetails = updates.hasVerifiedDetails;
     if (updates.translations !== undefined) product.translations = updates.translations;
+
+    if (updates.variants !== undefined) {
+      // Release old SKU reservations for this product before re-adding updated variants
+      if (catalog?.skus instanceof Set) {
+        for (const oldSku of ownOldSkus) {
+          catalog.skus.delete(oldSku);
+        }
+      }
+      product.variants = [];
+      try {
+        for (const v of updates.variants) {
+          if (typeof catalog?.addVariant === "function") {
+            catalog.addVariant(product.id, v, {
+              actorStaffId: staff.sub || staff.id || null,
+              skipAudit: true,
+            });
+          } else {
+            product.variants.push({ ...v, productId: product.id });
+            if (catalog?.skus instanceof Set) {
+              catalog.skus.add(v.sku);
+            }
+          }
+        }
+      } catch (err) {
+        // Rollback in-memory state if addVariant fails unexpectedly
+        product.categorySlug = previousCategorySlug;
+        product.variants = ownOldVariants;
+        if (catalog?.skus instanceof Set) {
+          for (const v of updates.variants) {
+            if (!ownOldSkus.has(v.sku)) catalog.skus.delete(v.sku);
+          }
+          for (const oldSku of ownOldSkus) {
+            catalog.skus.add(oldSku);
+          }
+        }
+        respondJson(res, sendJson, 400, {
+          error: "VARIANT_UPDATE_FAILED",
+          message: err?.message || "Failed to update variants",
+        });
+        return true;
+      }
+    }
 
     try {
       if (statelessBridge?.enabled) {
@@ -835,7 +1117,7 @@ export async function handleCommerceRoutes(ctx) {
 
     respondJson(res, sendJson, 200, {
       ok: true,
-      product,
+      product: formatAdminProduct(product),
     });
     return true;
   }

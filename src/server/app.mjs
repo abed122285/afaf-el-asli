@@ -1456,6 +1456,10 @@ export function createRequestHandler({
           locale: loc,
           activeNav: detail.categorySlug,
           titleSuffix: detail.name,
+          metaDescription: detail.shortDescription || detail.description || "",
+          canonicalPath: `/products/${detail.slug}`,
+          ogType: "product",
+          ogImage: mergedMedia[0]?.url || mergedMedia[0]?.storageKey || "",
           csrfToken: pageCsrf,
           customer,
           bodyHtml,
@@ -1465,7 +1469,7 @@ export function createRequestHandler({
     }
 
     const sectionMatch = pathname.match(
-      /^\/(ar|fr)(?:\/(abayas|hijabs|search|cart|wishlist|track|account|account\/(?:login|register|forgot-password|orders|addresses)|story|contact|faq|legal|policies\/(?:terms|privacy|delivery|returns)))?\/?$/,
+      /^\/(ar|fr)(?:\/(abayas|hijabs|search|cart|wishlist|track|tracking|account|account\/(?:login|register|forgot-password|orders|addresses)|story|contact|faq|legal|policies\/(?:terms|privacy|delivery|returns)))?\/?$/,
     );
     if (req.method === "GET" && sectionMatch) {
       const loc = sectionMatch[1];
@@ -1521,7 +1525,7 @@ export function createRequestHandler({
         const q = url.searchParams.get("q") || "";
         const result = catalogRepository.query({ query: q });
         bodyHtml = renderSearchPage({ locale: loc, query: q, results: result.items });
-      } else if (section === "track") {
+      } else if (section === "track" || section === "tracking") {
         const queryRef = url.searchParams.get("ref") || "";
         bodyHtml = renderOrderTrackingPage({ locale: loc, trackingData: null, queryRef });
       } else if (section === "account/login" || section === "account/register" || section === "account/forgot-password") {
@@ -1544,12 +1548,44 @@ export function createRequestHandler({
           </section>`;
       }
 
+      const sectionTitleMap = {
+        home: "",
+        abayas: t.nav.abayas,
+        hijabs: t.nav.hijabs,
+        search: t.nav.search,
+        cart: t.cart.title,
+        wishlist: t.wishlist.title,
+        track: t.tracking.title,
+        tracking: t.tracking.title,
+        story: t.nav.story,
+        contact: t.nav.contact,
+        faq: t.footer.faq,
+        legal: t.footer.legalNotice,
+        "policies/terms": t.footer.cgv,
+        "policies/privacy": t.footer.privacy,
+        "policies/delivery": t.footer.delivery,
+        "policies/returns": t.footer.returns,
+        account: t.nav.account,
+        "account/login": loc === "ar" ? "تسجيل الدخول" : "Connexion",
+        "account/register": loc === "ar" ? "إنشاء حساب" : "Créer un compte",
+        "account/forgot-password": loc === "ar" ? "استعادة كلمة المرور" : "Mot de passe oublié",
+        "account/orders": loc === "ar" ? "طلباتي" : "Mes commandes",
+        "account/addresses": loc === "ar" ? "عناويني" : "Mes adresses",
+      };
+      const canonicalSectionPath =
+        section === "home"
+          ? ""
+          : section === "track" || section === "tracking"
+            ? "/tracking"
+            : `/${section}`;
+
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(
         renderStorefrontShell({
           locale: loc,
-          activeNav: section.split("/")[0],
-          titleSuffix: "",
+          activeNav: section === "track" ? "tracking" : section.split("/")[0],
+          titleSuffix: sectionTitleMap[section] ?? "",
+          canonicalPath: canonicalSectionPath,
           csrfToken: pageCsrf,
           customer,
           cartCount,

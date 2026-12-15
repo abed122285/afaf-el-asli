@@ -94,6 +94,10 @@ export function createStatelessBridge({
     lastCatalogHydratedAt = Date.now();
   }
 
+  async function ensureCatalogHydrated(options = {}) {
+    return hydrateCatalogIfStale(options);
+  }
+
   function invalidateCatalogCache() {
     lastCatalogHydratedAt = 0;
   }
@@ -101,6 +105,7 @@ export function createStatelessBridge({
   async function syncProduct(product) {
     if (!enabled || !product) return;
     await dbEngine.run("sync_catalog_item", { product });
+    await dbEngine.run("catalog_sync_product_variants", { product });
     for (const m of product.media || []) {
       const serialized = serializeMediaForDb(m);
       if (serialized.imageDataUrl && serialized.id) {
@@ -371,6 +376,7 @@ export function createStatelessBridge({
   return {
     enabled,
     hydrateCatalogIfStale,
+    ensureCatalogHydrated,
     invalidateCatalogCache,
     syncProduct,
     syncMedia,

@@ -40,6 +40,7 @@ export async function handleStatelessStore(command, payload, pool) {
                   COALESCE(vi.low_stock_threshold, 3) AS low_stock_threshold
            FROM product_variants pv
            LEFT JOIN variant_inventory vi ON vi.variant_id = pv.id
+           WHERE pv.is_active = TRUE
            ORDER BY pv.created_at ASC`,
         ),
         pool.query(
@@ -141,6 +142,96 @@ export async function handleStatelessStore(command, payload, pool) {
       });
 
       return { products };
+    }
+
+    case "catalog_sync_product_variants": {
+      const p = payload.product;
+      if (!p || !p.id) return { ok: false };
+      const prodId = normalizeUuid(p.id);
+      const catId = normalizeUuid(`cat-${p.categorySlug}`);
+      return withTransaction(pool, async (client) => {
+        if (p.categorySlug) {
+          await client.query(
+            `INSERT INTO categories (id, slug, sort_order, is_active)
+             VALUES ($1, $2, 0, TRUE)
+             ON CONFLICT (slug) DO NOTHING`,
+            [catId, p.categorySlug],
+          );
+          const catRow = await client.query("SELECT id FROM categories WHERE slug = $1", [p.categorySlug]);
+          const resolvedCatId = catRow.rows[0]?.id;
+          if (resolvedCatId) {
+            await client.query(
+              `UPDATE products
+               SET category_id = $2,
+                   status = $3,
+                   base_price_centimes = $4,
+                   has_verified_details = $5,
+                   updated_at = NOW()
+               WHERE id = $1`,
+              [prodId, resolvedCatId, p.status, p.basePriceCentimes, Boolean(p.hasVerifiedDetails)],
+            );
+          }
+        }
+
+        const activeVariantIds = [];
+        for (const v of p.variants || []) {
+          const varId = normalizeUuid(v.id || crypto.randomUUID());
+          activeVariantIds.push(varId);
+          await client.query(
+            `INSERT INTO product_variants
+               (id, product_id, sku, color_code, color_hex, color_name_ar, color_name_fr, abaya_size, attributes_json, price_override_centimes, is_active)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+             ON CONFLICT (id) DO UPDATE SET
+               sku = EXCLUDED.sku,
+               color_code = EXCLUDED.color_code,
+               color_hex = EXCLUDED.color_hex,
+               color_name_ar = EXCLUDED.color_name_ar,
+               color_name_fr = EXCLUDED.color_name_fr,
+               abaya_size = EXCLUDED.abaya_size,
+               attributes_json = EXCLUDED.attributes_json,
+               price_override_centimes = EXCLUDED.price_override_centimes,
+               is_active = EXCLUDED.is_active`,
+            [
+              varId,
+              prodId,
+              v.sku,
+              v.colorCode || "",
+              v.colorHex || null,
+              v.colorNameAr || "",
+              v.colorNameFr || "",
+              v.abayaSize ?? null,
+              JSON.stringify(v.attributes || {}),
+              v.priceOverrideCentimes ?? null,
+              v.isActive !== false,
+            ],
+          );
+          await client.query(
+            `INSERT INTO variant_inventory (variant_id, on_hand, reserved)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (variant_id) DO UPDATE SET
+               on_hand = EXCLUDED.on_hand,
+               reserved = EXCLUDED.reserved`,
+            [varId, Number(v.onHand || 0), Number(v.reserved || 0)],
+          );
+        }
+
+        if (activeVariantIds.length > 0) {
+          await client.query(
+            `UPDATE product_variants
+             SET is_active = FALSE
+             WHERE product_id = $1 AND NOT (id = ANY($2::uuid[]))`,
+            [prodId, activeVariantIds],
+          );
+        } else {
+          await client.query(
+            `UPDATE product_variants
+             SET is_active = FALSE
+             WHERE product_id = $1`,
+            [prodId],
+          );
+        }
+        return { ok: true, activeVariantCount: activeVariantIds.length };
+      });
     }
 
     case "catalog_sync_media": {

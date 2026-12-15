@@ -3,13 +3,29 @@ html[dir="ltr"] body{font-family:var(--afa-font-ui)}
 html[dir="ltr"] .editorial,html[dir="ltr"] h1,html[dir="ltr"] h2,html[dir="ltr"] h3{font-family:var(--afa-font-editorial)}
 html[dir="rtl"] .editorial,html[dir="rtl"] h1,html[dir="rtl"] h2,html[dir="rtl"] h3{font-family:var(--afa-font-ar)}
 html[dir="rtl"] .eyebrow{letter-spacing:0;text-align:start;unicode-bidi:plaintext}
+html[dir="rtl"] .product-detail{text-align:start}
 html[dir="rtl"] .product-price,
+html[dir="rtl"] .product-detail .price,
 html[dir="rtl"] .price,
 html[dir="rtl"] .pdp-sticky-price,
 html[dir="rtl"] .quote-price,
-html[dir="rtl"] .cart-line-total,
-html[dir="rtl"] .data-table td:nth-child(3){font-family:var(--afa-font-ui);direction:ltr;unicode-bidi:embed}
+html[dir="rtl"] .cart-line-total{
+  display:inline-block;
+  font-family:var(--afa-font-ui);
+  direction:ltr;
+  unicode-bidi:isolate;
+  text-align:start;
+}
+html[dir="rtl"] .product-info{align-items:flex-start}
+html[dir="rtl"] .product-info .product-price,
+html[dir="rtl"] .pdp-sticky-info .pdp-sticky-price{align-self:flex-start}
+html[dir="rtl"] .data-table td:nth-child(3){
+  font-family:var(--afa-font-ui);
+  direction:ltr;
+  unicode-bidi:isolate;
+  text-align:right;
+}
 html[dir="rtl"] .embla-btn .icon{transform:scaleX(-1)}
-html[dir="rtl"] .brand-name{letter-spacing:.06em}
+html[dir="rtl"] .scroll-progress-bar{transform-origin:right center}
 html[dir="rtl"] .admin-frame{direction:ltr}
 html[dir="rtl"] .admin-sidebar,html[dir="rtl"] .admin-main{direction:rtl}

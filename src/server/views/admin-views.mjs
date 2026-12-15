@@ -13,6 +13,17 @@ import { hasPermission, PERMISSIONS, ROLES } from "../../lib/security/rbac.mjs";
 
 const BRAND_LOGO_URL = "/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png";
 const ABAYA_SIZES = ["40", "42", "44", "46", "48", "50", "52"];
+const DEFAULT_ABAYA_SIZES = new Set(["42", "44", "46"]);
+const LUXURY_COLOR_PRESETS = [
+  { hex: "#1A1818", ar: "أسود", fr: "Noir" },
+  { hex: "#64283E", ar: "عنابي", fr: "Bordeaux" },
+  { hex: "#D8C3A5", ar: "بيج", fr: "Beige" },
+  { hex: "#F4EEE7", ar: "عاجي", fr: "Ivoire" },
+  { hex: "#1E2A3A", ar: "كحلي", fr: "Bleu Nuit" },
+  { hex: "#4A5542", ar: "زيتوني", fr: "Olive" },
+  { hex: "#5C4033", ar: "بني", fr: "Chocolat" },
+  { hex: "#7A7A7A", ar: "رمادي", fr: "Gris" },
+];
 
 const ALL_ROLES = [
   ROLES.OWNER_SUPER_ADMIN,
@@ -338,6 +349,10 @@ function icon(name) {
       return `<svg ${base}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
     case "menu":
       return `<svg ${base}><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>`;
+    case "edit":
+      return `<svg ${base}><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>`;
+    case "archive":
+      return `<svg ${base}><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`;
     default:
       return `<svg ${base}><circle cx="12" cy="12" r="4"/></svg>`;
   }
@@ -416,8 +431,10 @@ const ADMIN_LUXURY_STYLES = `
     flex-direction: column;
     gap: 20px;
   }
-  .aw-login-brand { display: flex; align-items: center; gap: 16px; }
-  .aw-brand-logo { display: block; object-fit: contain; flex-shrink: 0; }
+  .aw-login-logo-wrap { display: flex; align-items: center; justify-content: center; padding: 4px 0 2px; background: transparent; border: none; box-shadow: none; }
+  .aw-brand-logo { display: block; object-fit: contain; flex-shrink: 0; background: transparent; border: none; box-shadow: none; padding: 0; }
+  .aw-brand-logo--login { height: 64px; width: auto; max-width: 220px; }
+  .aw-brand-logo--sidebar { height: 46px; width: auto; max-width: 184px; }
   .aw-login-title {
     margin: 0;
     font-size: 1.45rem;
@@ -975,20 +992,17 @@ export function renderAdminLoginPage({ locale = "ar", csrfToken = "" } = {}) {
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(t(loc, "تسجيل دخول الإدارة — عفاف الأصلي", "Connexion Administration — AFAF EL ASLI"))}</title>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=3" />
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=3" defer></script>
+  <script src="/assets/atelier-client.js?v=4" defer></script>
 </head>
 <body class="aw-body aw-admin-login-page">
   <main class="aw-login-shell" aria-label="${escapeHtml(t(loc, "بوابة الإدارة", "Portail d'administration"))}">
     <section class="aw-login-card">
-      <div class="aw-login-brand">
-        <img class="aw-brand-logo" src="${BRAND_LOGO_URL}" alt="AFAF EL ASLI" width="56" height="56" />
-        <div>
-          <h1 class="aw-login-title">${escapeHtml(t(loc, "دخول فريق الإدارة", "Accès Équipe & Direction"))}</h1>
-          <p class="aw-topbar-subtitle">AFAF EL ASLI · ${escapeHtml(t(loc, "عفاف الأصلي", "Atelier Back-Office"))}</p>
-        </div>
+      <div class="aw-login-logo-wrap">
+        <img class="aw-brand-logo aw-brand-logo--login" src="${BRAND_LOGO_URL}" alt="AFAF EL ASLI" />
       </div>
+      <h1 class="aw-login-title">${escapeHtml(t(loc, "دخول فريق الإدارة", "Accès Équipe & Direction"))}</h1>
 
       <p class="aw-muted aw-login-subtitle">
         ${escapeHtml(
@@ -1134,9 +1148,9 @@ export function renderAdminShell({
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(resolvedTitle)} — AFAF EL ASLI</title>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=3" />
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=3" defer></script>
+  <script src="/assets/atelier-client.js?v=4" defer></script>
 </head>
 <body class="aw-body aw-admin-body">
   <a class="aw-skip-link" href="#admin-main-content">${escapeHtml(t(loc, "تخطي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
@@ -1145,12 +1159,8 @@ export function renderAdminShell({
     <aside id="aw-admin-sidebar" class="aw-sidebar" data-admin-sidebar style="background:#FFFCF8" aria-label="${escapeHtml(t(loc, "قائمة الإدارة", "Navigation Administration"))}">
       <div class="aw-sidebar-brand">
         <div class="aw-sidebar-brand-row">
-          <a class="aw-brand-lockup" href="/admin/dashboard?locale=${loc}">
-            <img class="aw-brand-logo" src="${BRAND_LOGO_URL}" alt="AFAF EL ASLI" width="40" height="40" />
-            <div class="aw-brand-text">
-              <span class="aw-brand-title">AFAF EL ASLI</span>
-              <span class="aw-brand-sub">${escapeHtml(t(loc, "عفاف الأصلي · الإدارة", "Atelier Back-Office"))}</span>
-            </div>
+          <a class="aw-brand-lockup aw-brand-lockup--logo-only" href="/admin/dashboard?locale=${loc}" aria-label="AFAF EL ASLI">
+            <img class="aw-brand-logo aw-brand-logo--sidebar" src="${BRAND_LOGO_URL}" alt="AFAF EL ASLI" />
           </a>
           <button type="button" class="aw-sidebar-close" data-admin-menu-close aria-label="${escapeHtml(t(loc, "إغلاق القائمة", "Fermer le menu"))}">
             ${icon("x")}
@@ -1386,7 +1396,10 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
               <td class="aw-actions-cell">
                 ${
                   canWrite
-                    ? `<button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-open-product-editor="${escapeHtml(id)}">${escapeHtml(t(loc, "تعديل والوسائط", "Modifier & Médias"))}</button>`
+                    ? `<div class="aw-row-actions">
+                        <button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-edit-product="${escapeHtml(id)}">${icon("edit")}<span>${escapeHtml(t(loc, "تعديل", "Modifier"))}</span></button>
+                        <button type="button" class="aw-btn aw-btn--danger aw-btn--sm" data-archive-product="${escapeHtml(id)}"${String(status).toUpperCase() === "ARCHIVED" ? " disabled" : ""}>${icon("archive")}<span>${escapeHtml(t(loc, "أرشفة", "Archiver"))}</span></button>
+                      </div>`
                     : `<span class="aw-muted">${escapeHtml(t(loc, "عرض فقط", "Lecture seule"))}</span>`
                 }
               </td>
@@ -1396,9 +1409,24 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
 
   const sizeCheckboxesHtml = ABAYA_SIZES.map(
     (sz) => `<label class="aw-size-chip" data-abaya-size-chip>
-      <input type="checkbox" name="abayaSizes" value="${sz}" data-abaya-size-input checked />
+      <input type="checkbox" name="abayaSizes" value="${sz}" data-abaya-size-input${DEFAULT_ABAYA_SIZES.has(sz) ? " checked" : ""} />
       <span>${sz}</span>
     </label>`,
+  ).join("");
+
+  const colorPresetsHtml = LUXURY_COLOR_PRESETS.map(
+    (preset, idx) => `<button
+      type="button"
+      class="aw-color-preset-btn${idx === 0 ? " is-active" : ""}"
+      data-color-preset
+      data-hex="${preset.hex}"
+      data-name-ar="${escapeHtml(preset.ar)}"
+      data-name-fr="${escapeHtml(preset.fr)}"
+      aria-pressed="${idx === 0 ? "true" : "false"}"
+    >
+      <span class="aw-color-swatch-dot" style="background-color:${preset.hex}" aria-hidden="true"></span>
+      <span>${escapeHtml(t(loc, preset.ar, preset.fr))}</span>
+    </button>`,
   ).join("");
 
   const editorDrawerHtml = canWrite
@@ -1413,6 +1441,17 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
 
         <form class="aw-form" method="post" action="/api/admin/products" data-product-form>
           <input type="hidden" name="productId" value="" data-product-id-field />
+
+          <div class="aw-edit-banner" data-product-edit-banner hidden>
+            <div class="aw-edit-banner-info">
+              <span class="aw-badge aw-badge--wine">${escapeHtml(t(loc, "وضع التعديل", "Mode édition"))}</span>
+              <strong data-product-edit-label></strong>
+            </div>
+            <button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-product-form-reset hidden>
+              ${icon("x")}
+              <span>${escapeHtml(t(loc, "إلغاء التعديل / منتج جديد", "Annuler / Nouveau produit"))}</span>
+            </button>
+          </div>
 
           <div class="aw-form-grid">
             <div class="aw-field">
@@ -1435,33 +1474,55 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
               <select id="prod-status" class="aw-select" name="status">
                 <option value="PUBLISHED" selected>${escapeHtml(t(loc, "منشور (ظاهر في المتجر)", "Publié (visible en boutique)"))}</option>
                 <option value="DRAFT">${escapeHtml(t(loc, "مسودة (مخفي مؤقتاً)", "Brouillon (masqué)"))}</option>
+                <option value="ARCHIVED">${escapeHtml(t(loc, "مؤرشف (مخفي مع حفظ الطلبات)", "Archivé (masqué, historique conservé)"))}</option>
               </select>
             </div>
 
-            <div class="aw-field">
-              <label class="aw-label" for="prod-initial-stock">${escapeHtml(t(loc, "المخزون الأولي لكل مقاس", "Stock initial par variante"))}</label>
-              <input id="prod-initial-stock" class="aw-input" type="number" name="initialStock" min="0" step="1" value="10" inputmode="numeric" required />
+            <div class="aw-field aw-stock-panel">
+              <label class="aw-checkbox-inline aw-stock-toggle" for="prod-track-stock">
+                <input id="prod-track-stock" type="checkbox" name="trackStock" value="true" data-track-stock-toggle />
+                <span>${escapeHtml(t(loc, "تحديد كمية المخزون (اختياري)", "Gérer la quantité en stock (optionnel)"))}</span>
+              </label>
+              <p class="aw-field-hint aw-muted" data-unlimited-stock-hint>
+                ${escapeHtml(t(loc, "بدون تحديد كمية: متوفر بشكل مفتوح بدون إلزام إدخال عدد.", "Sans limite : disponible sans restriction de quantité."))}
+              </p>
+              <div class="aw-stock-input-wrap" data-initial-stock-wrap hidden>
+                <label class="aw-label" for="prod-initial-stock">${escapeHtml(t(loc, "المخزون لكل مقاس", "Stock par variante"))}</label>
+                <input id="prod-initial-stock" class="aw-input" type="number" name="initialStock" min="0" step="1" value="" inputmode="numeric" placeholder="10" data-initial-stock-input />
+              </div>
             </div>
           </div>
 
-          <div class="aw-form-grid">
-            <div class="aw-field">
-              <label class="aw-label" for="prod-color-ar">${escapeHtml(t(loc, "اسم اللون بالعربية", "Nom de la couleur (AR)"))}</label>
-              <input id="prod-color-ar" class="aw-input" type="text" name="colorNameAr" dir="rtl" value="عنابي" placeholder="عنابي" />
+          <fieldset class="aw-fieldset aw-color-fieldset">
+            <legend class="aw-label">${escapeHtml(t(loc, "لون القطعة (منتقي الألوان والألوان الجاهزة)", "Couleur de la pièce (sélecteur & nuances atelier)"))}</legend>
+            <div class="aw-color-picker-row">
+              <label class="aw-color-picker-wrap" for="prod-color-hex">
+                <input id="prod-color-hex" class="aw-color-input" type="color" name="colorHex" value="#1A1818" data-color-hex-input />
+                <span class="aw-color-hex-readout" data-color-hex-readout>#1A1818</span>
+              </label>
+              <div class="aw-color-presets" role="group" aria-label="${escapeHtml(t(loc, "ألوان مقترحة", "Nuances suggérées"))}">
+                ${colorPresetsHtml}
+              </div>
             </div>
-            <div class="aw-field">
-              <label class="aw-label" for="prod-color-fr">${escapeHtml(t(loc, "اسم اللون بالفرنسية", "Nom de la couleur (FR)"))}</label>
-              <input id="prod-color-fr" class="aw-input" type="text" name="colorNameFr" dir="ltr" value="Bordeaux" placeholder="Bordeaux" />
+            <div class="aw-form-grid aw-color-names-grid">
+              <div class="aw-field">
+                <label class="aw-label" for="prod-color-ar">${escapeHtml(t(loc, "اسم اللون بالعربية", "Nom de la couleur (AR)"))}</label>
+                <input id="prod-color-ar" class="aw-input" type="text" name="colorNameAr" dir="rtl" value="أسود" placeholder="أسود" />
+              </div>
+              <div class="aw-field">
+                <label class="aw-label" for="prod-color-fr">${escapeHtml(t(loc, "اسم اللون بالفرنسية", "Nom de la couleur (FR)"))}</label>
+                <input id="prod-color-fr" class="aw-input" type="text" name="colorNameFr" dir="ltr" value="Noir" placeholder="Noir" />
+              </div>
             </div>
-          </div>
+          </fieldset>
 
           <fieldset class="aw-fieldset" data-abaya-sizes-group>
-            <legend class="aw-label">${escapeHtml(t(loc, "مقاسات العباية (40 إلى 52 — مفعّلة للعبايات فقط)", "Tailles Abaya (40 à 52 — actives uniquement pour les Abayas)"))}</legend>
-            <div class="aw-size-grid">
+            <legend class="aw-label">${escapeHtml(t(loc, "مقاسات العباية المتوفرة (40 إلى 52 — تُحفظ المقاسات المحددة فقط)", "Tailles Abaya disponibles (40 à 52 — seules les tailles cochées sont affichées)"))}</legend>
+            <div class="aw-size-grid" data-abaya-size-grid>
               ${sizeCheckboxesHtml}
             </div>
             <p class="aw-field-hint" data-hijab-size-notice hidden>
-              ${escapeHtml(t(loc, "مقاسات العباية (40–52) معطّلة تلقائياً لفئة الحجابات.", "Les tailles Abaya (40–52) sont automatiquement désactivées pour la catégorie Hijabs."))}
+              ${escapeHtml(t(loc, "مقاسات العباية (40–52) مخفية ومعطّلة تلقائياً لفئة الحجابات.", "Les tailles Abaya (40–52) sont automatiquement masquées et désactivées pour la catégorie Hijabs."))}
             </p>
           </fieldset>
 
@@ -1533,9 +1594,9 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
           <div class="aw-form-feedback" data-form-feedback role="alert" aria-live="polite" hidden></div>
 
           <div class="aw-form-actions">
-            <button type="submit" class="aw-btn aw-btn--primary">
+            <button type="submit" class="aw-btn aw-btn--primary" data-product-submit-btn>
               ${icon("plus")}
-              <span>${escapeHtml(t(loc, "حفظ المنتج", "Enregistrer le produit"))}</span>
+              <span data-product-submit-label>${escapeHtml(t(loc, "حفظ المنتج", "Enregistrer le produit"))}</span>
             </button>
           </div>
         </form>
@@ -1552,7 +1613,7 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
         </div>
         ${
           canWrite
-            ? `<a class="aw-btn aw-btn--primary aw-btn--sm" href="#product-editor-panel">${icon("plus")}<span>${escapeHtml(t(loc, "منتج جديد", "Nouveau produit"))}</span></a>`
+            ? `<a class="aw-btn aw-btn--primary aw-btn--sm" href="#product-editor-panel" data-product-new-trigger>${icon("plus")}<span>${escapeHtml(t(loc, "منتج جديد", "Nouveau produit"))}</span></a>`
             : ""
         }
       </div>

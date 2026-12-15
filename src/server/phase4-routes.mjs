@@ -42,7 +42,13 @@ export async function handlePhase4Routes({
       const wilayaCode = url.searchParams.get("wilaya") || "";
       const communeCode = url.searchParams.get("commune") || "";
       const quote = await checkoutService.getDeliveryQuotes({ wilayaCode, communeCode });
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      const statusCode =
+        quote && Number.isInteger(quote.statusCode) && quote.statusCode >= 400
+          ? quote.statusCode
+          : quote?.error
+            ? 400
+            : 200;
+      res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(quote));
     } catch (err) {
       res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
@@ -393,8 +399,9 @@ export async function handlePhase4Routes({
     res.end(
       renderStorefrontShell({
         locale: loc,
-        activeNav: "cart",
+        activeNav: "checkout",
         titleSuffix: t.checkout.title,
+        canonicalPath: "/checkout",
         customer,
         csrfToken: csrfSecret ? createCsrfToken(customer ? customer.sid : "public", csrfSecret) : "",
         bodyHtml,

@@ -9,6 +9,9 @@ import { isSafeExternalUrl, sanitizeHexColor } from "../../lib/security/headers.
 import { ABAYA_SIZES } from "../../lib/domain/state-machines.mjs";
 
 const MASTER_LOGO_PATH = "/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png";
+const EDITORIAL_HERO_IMAGE = "/assets/editorial/hero-atelier.webp";
+const EDITORIAL_ABAYAS_IMAGE = "/assets/editorial/category-abayas.webp";
+const EDITORIAL_HIJABS_IMAGE = "/assets/editorial/category-hijabs.webp";
 
 const ICONS = Object.freeze({
   search: `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
@@ -29,6 +32,8 @@ const ICONS = Object.freeze({
   trash: `<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M7 7l1 12h8l1-12"/></svg>`,
   chevronLeft: `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>`,
   chevronRight: `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`,
+  ruler: `<svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v8H3z"/><path d="M7 8v3M11 8v4M15 8v3M19 8v3"/></svg>`,
+  sparkles: `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8-4.8-1.7 4.8-1.7L12 3Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>`,
 });
 
 const SITE_ORIGIN = String(
@@ -75,10 +80,14 @@ function resolveCanonicalPathSuffix(activeNav, canonicalPath) {
     contact: "/contact",
     faq: "/faq",
     legal: "/legal",
-    track: "/tracking",
-    tracking: "/tracking",
+    track: "/track",
+    tracking: "/track",
   };
   return navMap[activeNav] ?? "";
+}
+
+function pickText(locale, arText, frText) {
+  return resolveLocale(locale) === "ar" ? arText : frText;
 }
 
 function renderCodTrustStrip(locale, t) {
@@ -87,15 +96,11 @@ function renderCodTrustStrip(locale, t) {
   const deliveryTitle = t.trust?.deliveryTitle || pickText(loc, "التوصيل إلى 69 ولاية", "Livraison 69 wilayas");
   const confirmTitle = t.trust?.confirmTitle || pickText(loc, "تأكيد هاتفي قبل الشحن", "Confirmation téléphonique");
   const ariaLabel = pickText(loc, "ضمانات الدفع عند الاستلام والتوصيل", "Garanties paiement à la livraison et expédition");
-  return `<div class="cod-trust-strip" data-cod-trust-strip role="region" aria-label="${escapeHtml(ariaLabel)}">
+  return `<div class="cod-trust-strip" data-cod-trust-strip data-reveal role="region" aria-label="${escapeHtml(ariaLabel)}">
     <div class="cod-trust-item">${ICONS.shield}<span>${escapeHtml(codTitle)}</span></div>
     <div class="cod-trust-item">${ICONS.truck}<span>${escapeHtml(deliveryTitle)}</span></div>
     <div class="cod-trust-item">${ICONS.check}<span>${escapeHtml(confirmTitle)}</span></div>
   </div>`;
-}
-
-function pickText(locale, arText, frText) {
-  return resolveLocale(locale) === "ar" ? arText : frText;
 }
 
 function safeFormatDzd(centimes, locale, fallback = "—") {
@@ -141,6 +146,24 @@ function resolveProductPrice(product, locale) {
   return safeFormatDzd(centimes, locale);
 }
 
+function extractProductPrimaryImage(product) {
+  if (!product) return null;
+  const firstMediaImage = Array.isArray(product.media)
+    ? product.media.find(
+        (m) => (m.mediaType || m.media_type || "IMAGE") === "IMAGE" && (m.url || m.storageKey || m.storage_key),
+      )
+    : null;
+  return (
+    product.primaryImageUrl ||
+    product.imageUrl ||
+    (Array.isArray(product.images) && (product.images[0]?.url || product.images[0]?.storageKey)) ||
+    firstMediaImage?.url ||
+    firstMediaImage?.storageKey ||
+    firstMediaImage?.storage_key ||
+    null
+  );
+}
+
 function resolveVariantStock(variant, stockByVariant = {}) {
   if (!variant) return 0;
   const id = variant.id ?? variant.variantId ?? variant.sku;
@@ -157,6 +180,115 @@ function resolveVariantStock(variant, stockByVariant = {}) {
   return variant.inStock ? 1 : 0;
 }
 
+function formatCleanStockBadge(loc, anyInStock, availableCount) {
+  if (!anyInStock || availableCount <= 0) {
+    return pickText(loc, "غير متوفر حالياً", "Actuellement en rupture");
+  }
+  if (availableCount <= 5) {
+    return pickText(loc, `كمية محدودة · متبقي ${availableCount} فقط`, `Stock limité · plus que ${availableCount}`);
+  }
+  return pickText(loc, "متوفر للطلب", "Disponible");
+}
+
+function renderAtelierArchSvg({ variant = "hero" } = {}) {
+  if (variant === "hijabs") {
+    return `<svg class="category-artwork-svg" viewBox="0 0 420 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="hijabBg" x1="0" y1="0" x2="420" y2="340" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#64283E"/>
+          <stop offset="55%" stop-color="#4A1D2D"/>
+          <stop offset="100%" stop-color="#382B29"/>
+        </linearGradient>
+        <linearGradient id="hijabSilk" x1="60" y1="30" x2="360" y2="310" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#E4D0AE" stop-opacity="0.55"/>
+          <stop offset="50%" stop-color="#C5B2A7" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#B18B56" stop-opacity="0.55"/>
+        </linearGradient>
+      </defs>
+      <rect width="420" height="340" fill="url(#hijabBg)"/>
+      <path d="M-20 260 C80 120, 180 280, 290 140 C340 76, 390 95, 440 50 L440 340 L-20 340 Z" fill="url(#hijabSilk)"/>
+      <path d="M-10 210 C110 95, 220 240, 430 105" stroke="#E4D0AE" stroke-opacity="0.65" stroke-width="1.3"/>
+      <path d="M-10 245 C120 145, 235 280, 430 148" stroke="#B18B56" stroke-opacity="0.55" stroke-width="1"/>
+      <path d="M120 300 V135 C120 75 162 42 210 34 C258 42 300 75 300 135 V300" stroke="#E4D0AE" stroke-opacity="0.48" stroke-width="1.2"/>
+      <circle cx="210" cy="88" r="22" stroke="#E4D0AE" stroke-opacity="0.5" stroke-width="1"/>
+      <path d="M210 73 L214 84 L225 88 L214 92 L210 103 L206 92 L195 88 L206 84 Z" fill="#E4D0AE" fill-opacity="0.7"/>
+    </svg>`;
+  }
+
+  if (variant === "abayas") {
+    return `<svg class="category-artwork-svg" viewBox="0 0 420 340" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="abayaBg" x1="0" y1="0" x2="420" y2="340" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#4A1D2D"/>
+          <stop offset="52%" stop-color="#64283E"/>
+          <stop offset="100%" stop-color="#382B29"/>
+        </linearGradient>
+        <linearGradient id="abayaArch" x1="210" y1="26" x2="210" y2="315" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#E4D0AE" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="#B18B56" stop-opacity="0.06"/>
+        </linearGradient>
+      </defs>
+      <rect width="420" height="340" fill="url(#abayaBg)"/>
+      <path d="M105 320 V142 C105 72 154 34 210 24 C266 34 315 72 315 142 V320 Z" fill="url(#abayaArch)" stroke="#E4D0AE" stroke-opacity="0.6" stroke-width="1.4"/>
+      <path d="M126 320 V148 C126 90 164 56 210 48 C256 56 294 90 294 148 V320" stroke="#B18B56" stroke-opacity="0.55" stroke-width="1"/>
+      <path d="M210 72 C178 135, 162 218, 148 320" stroke="#E4D0AE" stroke-opacity="0.45" stroke-width="1.2"/>
+      <path d="M210 72 C242 135, 258 218, 272 320" stroke="#E4D0AE" stroke-opacity="0.45" stroke-width="1.2"/>
+      <path d="M210 72 V320" stroke="#E4D0AE" stroke-opacity="0.28" stroke-width="1"/>
+      <path d="M210 58 L215 68 L225 73 L215 78 L210 88 L205 78 L195 73 L205 68 Z" fill="#E4D0AE" fill-opacity="0.8"/>
+    </svg>`;
+  }
+
+  if (variant === "card") {
+    return `<svg class="product-media-artwork" viewBox="0 0 360 480" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="cardBg" x1="0" y1="0" x2="360" y2="480" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#F4EEE7"/>
+          <stop offset="55%" stop-color="#E8DAD0"/>
+          <stop offset="100%" stop-color="#C5B2A7"/>
+        </linearGradient>
+        <linearGradient id="cardArch" x1="180" y1="54" x2="180" y2="430" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#64283E" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#64283E" stop-opacity="0.06"/>
+        </linearGradient>
+      </defs>
+      <rect width="360" height="480" fill="url(#cardBg)"/>
+      <path d="M68 432 V190 C68 112 118 68 180 54 C242 68 292 112 292 190 V432 Z" fill="url(#cardArch)" stroke="#B18B56" stroke-opacity="0.65" stroke-width="1.4"/>
+      <path d="M88 432 V196 C88 128 128 88 180 76 C232 88 272 128 272 196 V432" stroke="#64283E" stroke-opacity="0.26" stroke-width="1"/>
+      <path d="M180 120 L185 133 L198 138 L185 143 L180 156 L175 143 L162 138 L175 133 Z" fill="#B18B56" fill-opacity="0.72"/>
+      <path d="M40 345 C120 278, 240 375, 320 302" stroke="#B18B56" stroke-opacity="0.55" stroke-width="1.2"/>
+    </svg>`;
+  }
+
+  return `<svg class="hero-arch-svg" viewBox="0 0 420 560" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="heroWine" x1="0" y1="0" x2="420" y2="560" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#64283E"/>
+        <stop offset="52%" stop-color="#4A1D2D"/>
+        <stop offset="100%" stop-color="#382B29"/>
+      </linearGradient>
+      <radialGradient id="heroGlow" cx="50%" cy="28%" r="55%">
+        <stop offset="0%" stop-color="#E4D0AE" stop-opacity="0.4"/>
+        <stop offset="100%" stop-color="#64283E" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="silkWave" x1="40" y1="220" x2="380" y2="520" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#E4D0AE" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="#C5B2A7" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#B18B56" stop-opacity="0.38"/>
+      </linearGradient>
+    </defs>
+    <rect width="420" height="560" fill="url(#heroWine)"/>
+    <rect width="420" height="560" fill="url(#heroGlow)"/>
+    <path d="M58 532 V214 C58 112 126 52 210 38 C294 52 362 112 362 214 V532" stroke="#E4D0AE" stroke-opacity="0.58" stroke-width="1.5"/>
+    <path d="M82 532 V222 C82 134 140 80 210 68 C280 80 338 134 338 222 V532" stroke="#B18B56" stroke-opacity="0.46" stroke-width="1"/>
+    <path d="M0 420 C95 310, 195 470, 310 335 C355 282, 392 290, 420 264 L420 560 L0 560 Z" fill="url(#silkWave)"/>
+    <path d="M0 370 C115 268, 220 430, 420 296" stroke="#E4D0AE" stroke-opacity="0.6" stroke-width="1.3"/>
+    <path d="M0 406 C125 314, 232 462, 420 336" stroke="#B18B56" stroke-opacity="0.45" stroke-width="1"/>
+    <circle cx="210" cy="182" r="46" stroke="#E4D0AE" stroke-opacity="0.45" stroke-width="1.2"/>
+    <circle cx="210" cy="182" r="32" stroke="#B18B56" stroke-opacity="0.45" stroke-width="1"/>
+    <path d="M210 156 L217 175 L236 182 L217 189 L210 208 L203 189 L184 182 L203 175 Z" fill="#E4D0AE" fill-opacity="0.82"/>
+  </svg>`;
+}
+
 function renderProductCard(product, locale) {
   const loc = resolveLocale(locale);
   const name = resolveProductName(product, loc);
@@ -166,24 +298,12 @@ function renderProductCard(product, locale) {
     typeof product.inStock === "boolean"
       ? product.inStock
       : variants.length > 0
-        ? variants.some((v) => (v.isActive !== false) && resolveVariantStock(v) > 0)
+        ? variants.some((v) => v.isActive !== false && resolveVariantStock(v) > 0)
         : false;
   const stockLabel = inStock
     ? pickText(loc, "متوفر", "En stock")
     : pickText(loc, "نفد المخزون", "Rupture de stock");
-  const firstMediaImage = Array.isArray(product.media)
-    ? product.media.find(
-        (m) => (m.mediaType || m.media_type || "IMAGE") === "IMAGE" && (m.url || m.storageKey || m.storage_key),
-      )
-    : null;
-  const primaryImage =
-    product.primaryImageUrl ||
-    product.imageUrl ||
-    (Array.isArray(product.images) && (product.images[0]?.url || product.images[0]?.storageKey)) ||
-    firstMediaImage?.url ||
-    firstMediaImage?.storageKey ||
-    firstMediaImage?.storage_key ||
-    null;
+  const primaryImage = extractProductPrimaryImage(product);
 
   const uniqueColors = [];
   const seenColors = new Set();
@@ -207,15 +327,14 @@ function renderProductCard(product, locale) {
 
   const mediaHtml = primaryImage
     ? `<img class="product-media-img" src="${escapeHtml(primaryImage)}" alt="${escapeHtml(name)}" width="600" height="800" loading="lazy" decoding="async">`
-    : `<div class="product-media-placeholder" aria-hidden="true"><span>${escapeHtml(
-        pickText(loc, "صورة الورشة", "Atelier"),
-      )}</span></div>`;
+    : renderAtelierArchSvg({ variant: "card" });
 
   const slug = product.slug || product.id || "";
   const productId = product.id || slug;
 
-  return `<article class="product-card" data-product-card data-product-id="${escapeHtml(String(productId))}">
+  return `<article class="product-card" data-product-card data-product-id="${escapeHtml(String(productId))}" data-tilt-3d data-reveal>
     <div class="product-media">
+      <div class="tilt-sheen" aria-hidden="true"></div>
       <a class="product-media-link" href="/${loc}/products/${escapeHtml(String(slug))}">
         ${mediaHtml}
         <span class="media-note ${inStock ? "in-stock" : "out-of-stock"}">${escapeHtml(stockLabel)}</span>
@@ -233,6 +352,384 @@ function renderProductCard(product, locale) {
 }
 
 /**
+ * Rich Bilingual Editorial Content for Info / Policy Pages
+ * (/story, /faq, /contact, /legal, /policies/terms|privacy|delivery|returns)
+ */
+export function renderInfoPage({ locale = "ar", slug = "story", cmsPage = null } = {}) {
+  const loc = resolveLocale(locale);
+  const t = getDictionary(loc);
+  const normalizedSlug = String(slug || "story")
+    .trim()
+    .replace(/^\/+|\/+$/g, "")
+    .toLowerCase();
+
+  const publishedBody =
+    cmsPage && typeof cmsPage === "object"
+      ? cmsPage.bodyHtml || cmsPage.body || cmsPage.content || ""
+      : "";
+  const publishedTitle =
+    cmsPage && typeof cmsPage === "object"
+      ? cmsPage.title || cmsPage.heading || ""
+      : "";
+
+  if (publishedBody && String(publishedBody).trim()) {
+    return `<section class="editorial-page" data-info-page="${escapeHtml(normalizedSlug)}">
+      <div class="container">
+        <div class="editorial-hero" data-reveal>
+          <span class="eyebrow">${escapeHtml(t.brand.nameLatin)}</span>
+          <h1>${escapeHtml(publishedTitle || normalizedSlug)}</h1>
+        </div>
+        <div class="editorial-card" data-reveal>
+          <p>${escapeHtml(String(publishedBody))}</p>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  if (normalizedSlug === "faq") {
+    const faqs = loc === "ar"
+      ? [
+          {
+            q: "هل أحتاج إلى إنشاء حساب لتقديم طلب؟",
+            a: "لا على الإطلاق. يمكنك اختيار القطعة والمقاس وإتمام طلبك مباشرة خلال دقيقة واحدة دون إنشاء حساب، مع الدفع نقداً عند الاستلام.",
+          },
+          {
+            q: "هل تتوفر خدمة التوصيل إلى جميع ولايات الجزائر؟",
+            a: "نعم، نوفر التوصيل إلى 69 ولاية جزائرية سواء إلى باب المنزل أو عبر مكاتب الاستلام (Stop Desk)، وتُحسب تسعيرة التوصيل بدقة في صفحة إتمام الطلب بمجرد اختيار الولاية والبلدية.",
+          },
+          {
+            q: "كيف أختار مقاس العباية المناسب لي (40–52)؟",
+            a: "تعتمد ورشة عفاف الأصلي المقاسات الرقمية من 40 إلى 52. يمكنك الضغط على زر «دليل المقاسات» في صفحة أي عباية للاطلاع على جدول القياسات التفصيلي، كما يتصل بك فريقنا لتأكيد المقاس قبل الشحن.",
+          },
+          {
+            q: "كيف يتم تأكيد الطلب ومتى يتم الشحن؟",
+            a: "بعد تسجيل طلبك، يتواصل معك فريق الورشة هاتفياً لتأكيد المقاس والعنوان وطريقة التوصيل قبل تجهيز الطرد وشحنه مباشرة.",
+          },
+          {
+            q: "ما هي سياسة الاستبدال والاسترجاع؟",
+            a: "يمكنك معاينة القطعة عند الاستلام، وفي حال الرغبة في استبدال المقاس أو وجود ملاحظة في القطعة يمكنك التواصل معنا خلال 48 ساعة من الاستلام بشرط بقاء القطعة بحالتها الأصلية وغير ملبوسة مع البطاقة.",
+          },
+          {
+            q: "كيف أتتبع حالة طلبي بعد الشحن؟",
+            a: "بمجرد تأكيد طلبك تحصلين على مرجع عام (مثال: AFAF-...) يمكنك إدخاله في صفحة تتبع الطلب للاطلاع على جميع مراحل الشحن والتوصيل.",
+          },
+        ]
+      : [
+          {
+            q: "Dois-je créer un compte pour commander ?",
+            a: "Non. Vous pouvez sélectionner votre pièce et valider votre commande directement en quelques instants sans créer de compte, avec paiement en espèces à la livraison (COD).",
+          },
+          {
+            q: "Livrez-vous vers toutes les wilayas d'Algérie ?",
+            a: "Oui, nous assurons la livraison vers les 69 wilayas d'Algérie, à domicile ou en point relais Stop Desk. Le tarif exact en DZD s'affiche au passage de commande selon votre wilaya et commune.",
+          },
+          {
+            q: "Comment choisir ma taille d'abaya (40–52) ?",
+            a: "L'atelier AFAF EL ASLI confectionne ses abayas en tailles numériques de 40 à 52. Cliquez sur « Guide des tailles » sur chaque fiche produit pour consulter les mensurations détaillées.",
+          },
+          {
+            q: "Comment se déroule la confirmation avant expédition ?",
+            a: "Après validation de votre commande, notre équipe vous appelle pour confirmer la taille, l'adresse et le mode de livraison avant la préparation et l'expédition de votre colis.",
+          },
+          {
+            q: "Quelle est votre politique d'échange ?",
+            a: "Vous pouvez vérifier votre pièce à la réception. Pour un échange de taille ou toute remarque, contactez-nous sous 48h après livraison ; la pièce doit être non portée, dans son état d'origine avec étiquette.",
+          },
+          {
+            q: "Comment suivre l'acheminement de ma commande ?",
+            a: "Utilisez votre référence publique de commande (ex. AFAF-...) sur la page Suivi de commande pour consulter les étapes d'expédition en temps réel.",
+          },
+        ];
+
+    return `<section class="editorial-page" data-info-page="faq">
+      <div class="container">
+        <div class="editorial-hero" data-reveal>
+          <span class="eyebrow">${escapeHtml(pickText(loc, "الأسئلة الشائعة · عفاف الأصلي", "QUESTIONS FRÉQUENTES · AFAF EL ASLI"))}</span>
+          <h1>${escapeHtml(t.footer.faq)}</h1>
+          <p>${escapeHtml(
+            pickText(
+              loc,
+              "إجابات واضحة حول الطلب المباشر، المقاسات الرقمية للورشة، التوصيل إلى 69 ولاية، والدفع عند الاستلام.",
+              "Toutes les réponses sur la commande directe sans compte, nos tailles atelier 40–52, la livraison 69 wilayas et le paiement à la livraison.",
+            ),
+          )}</p>
+        </div>
+        <div class="faq-list" data-reveal>
+          ${faqs
+            .map(
+              (item, idx) => `<details class="faq-item"${idx === 0 ? " open" : ""}>
+                <summary>${escapeHtml(item.q)}</summary>
+                <div class="faq-answer">${escapeHtml(item.a)}</div>
+              </details>`,
+            )
+            .join("")}
+        </div>
+        <div class="editorial-cta-bar">
+          <a class="button button-primary" href="/${loc}/abayas">${escapeHtml(t.hero.ctaAbayas)}</a>
+          <a class="button button-outline" href="/${loc}/track">${escapeHtml(t.tracking.title)}</a>
+          <a class="button button-soft" href="/${loc}/contact">${escapeHtml(t.nav.contact)}</a>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  if (normalizedSlug === "story") {
+    return `<section class="editorial-page" data-info-page="story">
+      <div class="container">
+        <div class="editorial-hero editorial-hero--split" data-reveal>
+          <div class="editorial-hero-copy">
+            <span class="eyebrow">${escapeHtml(pickText(loc, "قصة الدار · الجزائر", "HISTOIRE DE LA MAISON · ALGÉRIE"))}</span>
+            <h1>${escapeHtml(pickText(loc, "ورشة عفاف الأصلي للأزياء المحتشمة", "L'Atelier AFAF EL ASLI"))}</h1>
+            <p>${escapeHtml(
+              pickText(
+                loc,
+                "وُلدت عفاف الأصلي من شغف بالخياطة الجزائرية الراقية التي تجمع بين الاحتشام الأصيل والقصّات العصرية المتقنة، لتمنح كل امرأة إطلالة هادئة وواثقة في تفاصيلها اليومية والمناسبات.",
+                "Née en Algérie, la maison AFAF EL ASLI cultive une mode modeste intemporelle où l'exigence de la coupe, la noblesse du tombé et la sobriété contemporaine se rencontrent.",
+              ),
+            )}</p>
+            <div class="editorial-cta-bar">
+              <a class="button button-primary" href="/${loc}/abayas">${escapeHtml(t.hero.ctaAbayas)}</a>
+              <a class="button button-outline" href="/${loc}/hijabs">${escapeHtml(t.hero.ctaHijabs)}</a>
+            </div>
+          </div>
+          <div class="editorial-hero-media" data-tilt-3d>
+            <div class="tilt-sheen" aria-hidden="true"></div>
+            <img src="${EDITORIAL_HERO_IMAGE}" alt="${escapeHtml(pickText(loc, "ورشة عفاف الأصلي — عباية خمري مطرزة بالذهبي", "Atelier AFAF EL ASLI — Abaya bordeaux brodée or"))}" width="960" height="1200" loading="eager" fetchpriority="high" decoding="async">
+          </div>
+        </div>
+        <div class="editorial-grid">
+          <article class="editorial-card editorial-card--media" data-reveal>
+            <div class="editorial-card-thumb">
+              <img src="${EDITORIAL_ABAYAS_IMAGE}" alt="${escapeHtml(t.nav.abayas)}" width="800" height="560" loading="lazy" decoding="async">
+            </div>
+            <h2>${escapeHtml(pickText(loc, "حرفية الورشة ودقة المقاسات", "Savoir-faire d'atelier & précision 40–52"))}</h2>
+            <p>${escapeHtml(
+              pickText(
+                loc,
+                "تُفصّل كل عباية وفق مقاسات رقمية مدروسة (40 إلى 52) تضمن انسيابية مريحة وحضوراً أنيقاً دون تكلّف، مع عناية فائقة بالتشطيب الداخلي والخارجي.",
+                "Chaque abaya est patronnée en tailles numériques (40 à 52) pour garantir une aisance fluide et un tombé impeccable, avec des finitions intérieures soignées.",
+              ),
+            )}</p>
+          </article>
+          <article class="editorial-card editorial-card--media" data-reveal>
+            <div class="editorial-card-thumb">
+              <img src="${EDITORIAL_HIJABS_IMAGE}" alt="${escapeHtml(t.nav.hijabs)}" width="800" height="560" loading="lazy" decoding="async">
+            </div>
+            <h2>${escapeHtml(pickText(loc, "أقمشة مختارة وتناغم لوني", "Étoffes choisies & harmonie chromatique"))}</h2>
+            <p>${escapeHtml(
+              pickText(
+                loc,
+                "نختار خامات تنفسية ناعمة — من حرير المدينة والكريب الراقي إلى الشيفون والجيرسي — ضمن لوحة ألوان هادئة تتكامل فيها العبايات مع الحجابات بسلاسة.",
+                "Nous sélectionnons des étoffes respirantes et fluides — soie de Médine, crêpe, mousseline et jersey — dans une palette coordonnée où abayas et hijabs s'accordent naturellement.",
+              ),
+            )}</p>
+          </article>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  if (normalizedSlug === "contact") {
+    return `<section class="editorial-page" data-info-page="contact">
+      <div class="container">
+        <div class="editorial-hero" data-reveal>
+          <span class="eyebrow">${escapeHtml(pickText(loc, "خدمة العميلات · 69 ولاية", "SERVICE CLIENT · 69 WILAYAS"))}</span>
+          <h1>${escapeHtml(t.nav.contact)}</h1>
+          <p>${escapeHtml(
+            pickText(
+              loc,
+              "فريق ورشة عفاف الأصلي في خدمتك للإجابة عن استفسارات المقاسات، اختيار الألوان، ومتابعة طلبات التوصيل عبر كافة ولايات الجزائر.",
+              "L'équipe AFAF EL ASLI vous accompagne pour vos questions de tailles, d'associations couleurs et le suivi de vos commandes partout en Algérie.",
+            ),
+          )}</p>
+        </div>
+        <div class="editorial-grid">
+          <article class="editorial-card" data-reveal>
+            <h2>${escapeHtml(pickText(loc, "ساعات العمل والتأكيد الهاتفي", "Horaires & confirmation téléphonique"))}</h2>
+            <ul>
+              <li>${escapeHtml(pickText(loc, "السبت إلى الخميس: 09:00 – 18:00 (بتوقيت الجزائر)", "Samedi au jeudi : 09h00 – 18h00 (heure d'Alger)"))}</li>
+              <li>${escapeHtml(pickText(loc, "تأكيد هاتفي مباشر لكل طلب قبل الشحن", "Confirmation téléphonique directe avant chaque expédition"))}</li>
+              <li>${escapeHtml(pickText(loc, "التوصيل إلى المنزل أو مكتب Stop Desk في 69 ولاية", "Livraison à domicile ou Stop Desk vers les 69 wilayas"))}</li>
+            </ul>
+          </article>
+          <article class="editorial-card" data-reveal>
+            <h2>${escapeHtml(pickText(loc, "روابط سريعة", "Accès rapides"))}</h2>
+            <p>${escapeHtml(
+              pickText(
+                loc,
+                "هل قمتِ بتقديم طلب بالفعل؟ يمكنك متابعة شحنتك مباشرة عبر المرجع العام للطلب.",
+                "Vous avez déjà passé commande ? Suivez votre colis directement avec votre référence publique.",
+              ),
+            )}</p>
+            <div class="editorial-cta-bar">
+              <a class="button button-primary" href="/${loc}/track">${escapeHtml(t.tracking.title)}</a>
+              <a class="button button-outline" href="/${loc}/faq">${escapeHtml(t.footer.faq)}</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  const policyMap = {
+    "policies/delivery": {
+      eyebrow: pickText(loc, "التوصيل والشحن · 69 ولاية", "LIVRAISON · 69 WILAYAS"),
+      title: t.footer.delivery,
+      lead: pickText(
+        loc,
+        "توصيل موثوق إلى جميع ولايات الجزائر مع الدفع نقداً عند الاستلام (COD) وتأكيد هاتفي مسبق.",
+        "Expédition fiable vers les 69 wilayas d'Algérie avec paiement en espèces à la livraison (COD) et confirmation téléphonique.",
+      ),
+      cards: [
+        {
+          h: pickText(loc, "خيارات التوصيل", "Modes de livraison"),
+          items: [
+            pickText(loc, "توصيل إلى باب المنزل في 69 ولاية.", "Livraison à domicile dans les 69 wilayas."),
+            pickText(loc, "استلام من مكتب الناقل (Stop Desk) بتسعيرة مخفّضة.", "Retrait en bureau Stop Desk à tarif préférentiel."),
+            pickText(loc, "تُعرض التسعيرة النهائية بالدينار الجزائري (DZD) بوضوح قبل تأكيد الطلب.", "Tarif exact en DZD affiché clairement avant validation."),
+          ],
+        },
+        {
+          h: pickText(loc, "الآجال والتأكيد", "Délais & confirmation"),
+          items: [
+            pickText(loc, "تأكيد هاتفي من فريق الورشة قبل الشحن.", "Appel de confirmation de l'atelier avant expédition."),
+            pickText(loc, "متوسط التوصيل من 24 إلى 72 ساعة حسب الولاية.", "Délai indicatif de 24h à 72h selon la wilaya."),
+            pickText(loc, "تتبع فوري لحالة الشحنة عبر صفحة تتبع الطلب.", "Suivi transparent depuis la page Suivi de commande."),
+          ],
+        },
+      ],
+    },
+    "policies/returns": {
+      eyebrow: pickText(loc, "الاستبدال والاسترجاع", "ÉCHANGES & RETOURS"),
+      title: t.footer.returns,
+      lead: pickText(
+        loc,
+        "نحرص على رضاك التام عن كل قطعة تصلك من ورشة عفاف الأصلي.",
+        "Votre satisfaction sur chaque pièce confectionnée par AFAF EL ASLI est notre priorité.",
+      ),
+      cards: [
+        {
+          h: pickText(loc, "شروط الاستبدال", "Conditions d'échange"),
+          items: [
+            pickText(loc, "طلب الاستبدال خلال 48 ساعة من استلام الطرد.", "Demande d'échange dans les 48 heures suivant la réception."),
+            pickText(loc, "يجب أن تكون القطعة غير ملبوسة، نظيفة، وببطاقتها وتغليفها الأصلي.", "La pièce doit être non portée, intacte, avec étiquette et emballage d'origine."),
+            pickText(loc, "استبدال فوري مجاني في حال وجود خطأ في المقاس أو عيب تصنيع.", "Échange pris en charge en cas d'erreur de préparation ou défaut avéré."),
+          ],
+        },
+        {
+          h: pickText(loc, "المعاينة عند الاستلام", "Vérification à la réception"),
+          items: [
+            pickText(loc, "التحقق من سلامة الطرد ومطابقة القطعة عند التسليم.", "Vérifiez l'intégrité du colis et la conformité de votre commande à la livraison."),
+            pickText(loc, "للتنسيق السريع، يرجى الاحتفاظ بالمرجع العام للطلب.", "Conservez votre référence publique de commande pour un traitement rapide."),
+          ],
+        },
+      ],
+    },
+    "policies/privacy": {
+      eyebrow: pickText(loc, "الخصوصية وحماية البيانات", "CONFIDENTIALITÉ & DONNÉES"),
+      title: t.footer.privacy,
+      lead: pickText(
+        loc,
+        "نجمع فقط البيانات الضرورية لتجهيز طلبك وتوصيله بأمان دون أي استخدام تجاري خارجي.",
+        "Nous collectons uniquement les données nécessaires à la préparation et à la livraison sécurisée de votre commande.",
+      ),
+      cards: [
+        {
+          h: pickText(loc, "البيانات المستخدمة للطلب", "Données utilisées pour la livraison"),
+          items: [
+            pickText(loc, "الاسم الكامل، رقم الهاتف، والولاية/البلدية لتأكيد الطلب وتوصيله فقط.", "Nom complet, numéro de téléphone et adresse utilisés uniquement pour confirmer et livrer votre commande."),
+            pickText(loc, "لا نطلب بطاقات بنكية — الدفع يتم نقداً عند الاستلام.", "Aucune donnée bancaire collectée — paiement exclusivement à la livraison."),
+          ],
+        },
+        {
+          h: pickText(loc, "حماية الخصوصية في التتبع", "Confidentialité du suivi public"),
+          items: [
+            pickText(loc, "صفحة التتبع العام تعرض حالة الشحنة والولاية فقط ولا تكشف أبداً الاسم أو الهاتف أو العنوان التفصيلي.", "La page de suivi public affiche uniquement le statut et la wilaya, sans jamais exposer nom, téléphone ni adresse détaillée."),
+          ],
+        },
+      ],
+    },
+    "policies/terms": {
+      eyebrow: pickText(loc, "شروط البيع · DZD · COD", "CONDITIONS GÉNÉRALES DE VENTE"),
+      title: t.footer.cgv,
+      lead: pickText(
+        loc,
+        "شروط واضحة وشفافة للطلب والدفع عند الاستلام داخل الجزائر.",
+        "Conditions claires et transparentes pour vos commandes en Algérie avec paiement à la livraison.",
+      ),
+      cards: [
+        {
+          h: pickText(loc, "الأسعار وتأكيد الطلب", "Tarifs & validation"),
+          items: [
+            pickText(loc, "جميع الأسعار معروضة بالدينار الجزائري (DZD).", "Tous les prix sont exprimés en Dinars Algériens (DZD)."),
+            pickText(loc, "يُعتمد الطلب بعد التأكيد الهاتفي وتوفر المخزون الفعلي في الورشة.", "La commande est validée après confirmation téléphonique et vérification du stock atelier."),
+          ],
+        },
+        {
+          h: pickText(loc, "الدفع والتسليم", "Paiement & remise"),
+          items: [
+            pickText(loc, "الدفع نقداً عند الاستلام (COD) لمندوب التوصيل أو في مكتب Stop Desk.", "Paiement en espèces à la livraison (COD) au livreur ou au bureau Stop Desk."),
+            pickText(loc, "لا يتم حجز المخزون بمجرد الإضافة إلى السلة قبل تأكيد الطلب.", "L'ajout au panier ne réserve pas le stock avant confirmation finale."),
+          ],
+        },
+      ],
+    },
+    legal: {
+      eyebrow: pickText(loc, "البيانات القانونية", "MENTIONS LÉGALES"),
+      title: t.footer.legalNotice,
+      lead: pickText(
+        loc,
+        "منصة التجارة الإلكترونية الرسمية لدار عفاف الأصلي للأزياء المحتشمة بالجزائر.",
+        "Plateforme e-commerce officielle de la maison algérienne de mode modeste AFAF EL ASLI.",
+      ),
+      cards: [
+        {
+          h: pickText(loc, "الهوية والملكية الفكرية", "Éditeur & propriété intellectuelle"),
+          items: [
+            pickText(loc, "العلامة التجارية: AFAF EL ASLI (عفاف الأصلي) — الجزائر.", "Marque : AFAF EL ASLI (عفاف الأصلي) — Algérie."),
+            pickText(loc, "جميع التصاميم والشعارات والصور محمية بحقوق الملكية الفكرية الخاصة بالدار.", "Les modèles, logos, visuels et contenus sont protégés au titre de la propriété intellectuelle."),
+          ],
+        },
+        {
+          h: pickText(loc, "الشفافية وحقوق المستهلك", "Transparence & droits client"),
+          items: [
+            pickText(loc, "أسعار واضحة بالدينار الجزائري وتوصيل موثق إلى 69 ولاية.", "Tarification transparente en DZD et livraison suivie vers 69 wilayas."),
+            pickText(loc, "التزام كامل بسياسات التسليم والاستبدال وحماية الخصوصية.", "Respect strict des politiques de livraison, d'échange et de confidentialité."),
+          ],
+        },
+      ],
+    },
+  };
+
+  const doc = policyMap[normalizedSlug] || policyMap.legal;
+  return `<section class="editorial-page" data-info-page="${escapeHtml(normalizedSlug)}">
+    <div class="container">
+      <div class="editorial-hero" data-reveal>
+        <span class="eyebrow">${escapeHtml(doc.eyebrow)}</span>
+        <h1>${escapeHtml(doc.title)}</h1>
+        <p>${escapeHtml(doc.lead)}</p>
+      </div>
+      <div class="editorial-grid">
+        ${doc.cards
+          .map(
+            (card) => `<article class="editorial-card" data-reveal>
+              <h2>${escapeHtml(card.h)}</h2>
+              <ul>${card.items.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+            </article>`,
+          )
+          .join("")}
+      </div>
+      <div class="editorial-cta-bar">
+        <a class="button button-primary" href="/${loc}/abayas">${escapeHtml(t.hero.ctaAbayas)}</a>
+        <a class="button button-outline" href="/${loc}/track">${escapeHtml(t.tracking.title)}</a>
+      </div>
+    </div>
+  </section>`;
+}
+
+export const renderCmsPage = renderInfoPage;
+
+/**
  * 1. Storefront HTML Shell (AR RTL / FR LTR)
  */
 export function renderStorefrontShell({
@@ -245,7 +742,6 @@ export function renderStorefrontShell({
   ogImage = "",
   structuredData = null,
   csrfToken = "",
-  customer = null,
   cartCount = 0,
   bodyHtml = "",
 } = {}) {
@@ -254,10 +750,6 @@ export function renderStorefrontShell({
   const t = getDictionary(loc);
   const otherLocale = loc === "ar" ? "fr" : "ar";
   const safeCartCount = Number.isFinite(Number(cartCount)) && Number(cartCount) > 0 ? Math.floor(Number(cartCount)) : 0;
-  const customerHref = customer ? `/${loc}/account` : `/${loc}/account/login`;
-  const customerLabel = customer
-    ? customer.fullName || customer.name || customer.email || t.nav.account
-    : pickText(loc, "تسجيل الدخول", "Connexion");
   const searchPlaceholder = pickText(loc, "ابحثي عن عباية أو حجاب...", "Rechercher une abaya ou un hijab...");
   const pageTitle = `${titleSuffix ? `${titleSuffix} — ` : ""}${t.brand.nameAr} | ${t.brand.nameLatin}`;
   const resolvedDescription =
@@ -272,6 +764,14 @@ export function renderStorefrontShell({
   const ogLocale = loc === "ar" ? "ar_DZ" : "fr_DZ";
   const ogAlternateLocale = loc === "ar" ? "fr_DZ" : "ar_DZ";
   const siteName = `${t.brand.nameLatin} | ${t.brand.nameAr}`;
+
+  // Upgrade raw CMS pending placeholder into polished bilingual editorial content automatically
+  let finalBodyHtml = bodyHtml || "";
+  if (typeof finalBodyHtml === "string" && finalBodyHtml.includes("CMS · PENDING LEGAL / OWNER APPROVAL")) {
+    const headingMatch = finalBodyHtml.match(/<h2[^>]*class="afa-heading"[^>]*>([^<]+)<\/h2>/i);
+    const detectedSlug = (headingMatch && headingMatch[1] ? headingMatch[1].trim() : activeNav || "story");
+    finalBodyHtml = renderInfoPage({ locale: loc, slug: detectedSlug });
+  }
 
   const globalGraph = [
     {
@@ -310,6 +810,12 @@ export function renderStorefrontShell({
     "@graph": globalGraph,
   });
 
+  const footerTagline = pickText(
+    loc,
+    "دار جزائرية للأزياء المحتشمة الراقية — عبايات وحجابات مفصّلة بعناية مع توصيل إلى 69 ولاية والدفع نقداً عند الاستلام.",
+    "Maison algérienne de mode modeste — abayas et hijabs confectionnés en atelier avec livraison vers 69 wilayas et paiement à la livraison.",
+  );
+
   return `<!doctype html><html lang="${loc}" dir="${dir}">
 <head>
   <meta charset="utf-8">
@@ -337,17 +843,18 @@ export function renderStorefrontShell({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/assets/design-tokens.css?v=3">
-  <link rel="stylesheet" href="/assets/rtl.css?v=3">
-  <link rel="stylesheet" href="/assets/components.css?v=3">
+  <link rel="stylesheet" href="/assets/design-tokens.css?v=4">
+  <link rel="stylesheet" href="/assets/rtl.css?v=4">
+  <link rel="stylesheet" href="/assets/components.css?v=4">
   <link rel="stylesheet" href="/assets/vendor/lenis.css">
   <link rel="stylesheet" href="/assets/vendor/photoswipe.css">
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4">
   <script src="/assets/vendor/lenis.min.js" defer></script>
   <script src="/assets/vendor/embla-carousel.umd.js" defer></script>
-  <script src="/assets/atelier-client.js?v=3" defer></script>
+  <script src="/assets/atelier-client.js?v=4" defer></script>
 </head>
 <body class="atelier-body" data-locale="${loc}" data-dir="${dir}">
+  <div class="scroll-progress-bar" data-scroll-progress aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">${escapeHtml(pickText(loc, "انتقلي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
   <div class="site-topline" role="region" aria-label="${escapeHtml(pickText(loc, "معلومات التوصيل والعملة", "Informations livraison et devise"))}">
     <div class="container topline-inner">
@@ -359,8 +866,7 @@ export function renderStorefrontShell({
       <div class="header-brand-group">
         <button type="button" class="icon-action mobile-menu-btn" data-mobile-menu-toggle aria-expanded="false" aria-controls="primary-nav-drawer" aria-label="${escapeHtml(pickText(loc, "فتح القائمة", "Ouvrir le menu"))}">${ICONS.menu}</button>
         <a class="brand-lockup" href="/${loc}" aria-label="${escapeHtml(t.brand.nameLatin)} — ${escapeHtml(t.brand.nameAr)}">
-          <img class="brand-mark" src="${MASTER_LOGO_PATH}" alt="${escapeHtml(t.brand.nameLatin)}" width="55" height="58" decoding="async">
-          <span class="brand-name">${escapeHtml(t.brand.nameLatin)}<small>${escapeHtml(t.brand.nameAr)}</small></span>
+          <img class="brand-mark" src="${MASTER_LOGO_PATH}" alt="AFAF EL ASLI" width="120" height="46" decoding="async">
         </a>
       </div>
 
@@ -368,10 +874,11 @@ export function renderStorefrontShell({
         <a href="/${loc}"${activeNav === "home" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.home)}</a>
         <a href="/${loc}/abayas"${activeNav === "abayas" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.abayas)}</a>
         <a href="/${loc}/hijabs"${activeNav === "hijabs" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.hijabs)}</a>
+        <a href="/${loc}/story"${activeNav === "story" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.story)}</a>
         <div class="mobile-nav-extra">
           <a href="/${loc}/wishlist"${activeNav === "wishlist" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.wishlist)}</a>
-          <a href="${customerHref}"${activeNav === "account" ? ' aria-current="page"' : ""}>${escapeHtml(customerLabel)}</a>
-          <a href="/${loc}/tracking"${activeNav === "tracking" || activeNav === "track" ? ' aria-current="page"' : ""}>${escapeHtml(t.tracking.title)}</a>
+          <a href="/${loc}/track"${activeNav === "tracking" || activeNav === "track" ? ' aria-current="page"' : ""}>${escapeHtml(t.tracking.title)}</a>
+          <a href="/${loc}/faq"${activeNav === "faq" ? ' aria-current="page"' : ""}>${escapeHtml(t.footer.faq)}</a>
         </div>
       </nav>
 
@@ -390,10 +897,6 @@ export function renderStorefrontShell({
           ${ICONS.bag}
           <span class="cart-badge" data-cart-badge>${safeCartCount}</span>
         </a>
-        <a class="button button-soft account-action" href="${customerHref}"${activeNav === "account" ? ' aria-current="page"' : ""}>
-          ${ICONS.user}
-          <span>${escapeHtml(customerLabel)}</span>
-        </a>
         <a class="button button-soft locale-switch" href="/${otherLocale}" hreflang="${otherLocale}" aria-label="${escapeHtml(pickText(loc, "التبديل إلى الفرنسية", "Passer en arabe"))}">
           ${ICONS.globe}
           <span>${escapeHtml(t.nav.switchLocale)}</span>
@@ -402,17 +905,18 @@ export function renderStorefrontShell({
     </div>
   </header>
 
-  <main id="main-content" class="site-main">${bodyHtml}</main>
+  <main id="main-content" class="site-main">${finalBodyHtml}</main>
 
   <footer class="site-footer">
     <div class="container">
       <div class="footer-grid">
         <div class="footer-brand-col">
           <div class="footer-logo-row">
-            <img class="footer-brand-mark" src="${MASTER_LOGO_PATH}" alt="${escapeHtml(t.brand.nameLatin)}" width="44" height="46" loading="lazy" decoding="async">
-            <div class="footer-title">${escapeHtml(t.brand.nameLatin)} · ${escapeHtml(t.brand.nameAr)}</div>
+            <a class="footer-brand-link" href="/${loc}" aria-label="${escapeHtml(t.brand.nameLatin)} — ${escapeHtml(t.brand.nameAr)}">
+              <img class="footer-brand-mark" src="${MASTER_LOGO_PATH}" alt="AFAF EL ASLI" width="120" height="46" loading="lazy" decoding="async">
+            </a>
           </div>
-          <p>${escapeHtml(t.footer.pendingLegal)}</p>
+          <p>${escapeHtml(footerTagline)}</p>
         </div>
         <div>
           <div class="footer-title">${escapeHtml(t.footer.collections)}</div>
@@ -432,7 +936,7 @@ export function renderStorefrontShell({
           <a href="/${loc}/faq">${escapeHtml(t.footer.faq)}</a>
           <a href="/${loc}/legal">${escapeHtml(t.footer.legalNotice)}</a>
           <a href="/${loc}/contact">${escapeHtml(t.nav.contact)}</a>
-          <a href="/${loc}/tracking">${escapeHtml(t.tracking.title)}</a>
+          <a href="/${loc}/track">${escapeHtml(t.tracking.title)}</a>
         </div>
       </div>
       <div class="footer-bottom">
@@ -465,6 +969,7 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
         "Abayas confectionnées dans notre atelier algérien aux coupes modestes et étoffes sélectionnées.",
       ),
       cta: t.hero.ctaAbayas,
+      coverImage: EDITORIAL_ABAYAS_IMAGE,
     },
     {
       slug: "hijabs",
@@ -476,43 +981,56 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
         "Hijabs fluides harmonisés à la palette AFAF EL ASLI, disponibles par couleur et matière.",
       ),
       cta: t.hero.ctaHijabs,
+      coverImage: EDITORIAL_HIJABS_IMAGE,
     },
   ];
 
   const categoriesToRender =
     Array.isArray(featuredCategories) && featuredCategories.length > 0
-      ? featuredCategories.map((cat) => ({
-          slug: cat.slug || "abayas",
-          title:
-            cat.title ||
-            cat.name ||
-            cat.translations?.[loc]?.name ||
-            (cat.slug === "hijabs" ? t.nav.hijabs : t.nav.abayas),
-          eyebrow: cat.eyebrow || (cat.slug === "hijabs" ? "HIJABS" : "ABAYAS"),
-          description: cat.description || cat.translations?.[loc]?.description || "",
-          cta: cat.cta || pickText(loc, "استكشفي المجموعة", "Explorer la collection"),
-        }))
+      ? featuredCategories.map((cat) => {
+          const slug = cat.slug || "abayas";
+          const editorialCover = slug === "hijabs" ? EDITORIAL_HIJABS_IMAGE : EDITORIAL_ABAYAS_IMAGE;
+          return {
+            slug,
+            title:
+              cat.title ||
+              cat.name ||
+              cat.translations?.[loc]?.name ||
+              (slug === "hijabs" ? t.nav.hijabs : t.nav.abayas),
+            eyebrow: cat.eyebrow || (slug === "hijabs" ? "HIJABS" : "ABAYAS"),
+            description: cat.description || cat.translations?.[loc]?.description || "",
+            cta: cat.cta || pickText(loc, "استكشفي المجموعة", "Explorer la collection"),
+            coverImage: cat.imageUrl || cat.coverImage || editorialCover,
+          };
+        })
       : defaultCategories;
 
   const categoriesHtml = categoriesToRender
     .map(
-      (cat) => `<article class="category-tile">
+      (cat, idx) => `<article class="category-tile" data-tilt-3d data-reveal data-reveal-delay="${idx * 100}">
+        <div class="tilt-sheen" aria-hidden="true"></div>
         <div class="category-copy">
           <span class="eyebrow">${escapeHtml(cat.eyebrow)}</span>
           <h3>${escapeHtml(cat.title)}</h3>
           ${cat.description ? `<p class="muted">${escapeHtml(cat.description)}</p>` : ""}
           <a class="button button-outline" href="/${loc}/${escapeHtml(cat.slug)}">${escapeHtml(cat.cta)}</a>
         </div>
-        <div class="category-visual" aria-hidden="true"></div>
+        <div class="category-visual" aria-hidden="true">
+          ${
+            cat.coverImage
+              ? `<img class="category-cover-img" src="${escapeHtml(cat.coverImage)}" alt="${escapeHtml(cat.title)}" width="520" height="640" loading="lazy" decoding="async"><div class="category-visual-vignette"></div>`
+              : renderAtelierArchSvg({ variant: cat.slug === "hijabs" ? "hijabs" : "abayas" })
+          }
+        </div>
       </article>`,
     )
     .join("");
 
   const featuredHtml = safeProducts.length
     ? `<div class="product-grid">${safeProducts.map((p) => renderProductCard(p, loc)).join("")}</div>`
-    : `<div class="surface-card empty-catalog-card" data-empty-catalog>
-        <div class="empty-catalog-icon">${ICONS.info}</div>
-        <h3>${escapeHtml(pickText(loc, "الكتالوج قيد التجهيز بالقطع الموثقة", "Catalogue en cours de préparation"))}</h3>
+    : `<div class="surface-card empty-catalog-card" data-empty-catalog data-reveal>
+        <div class="empty-catalog-icon">${ICONS.sparkles}</div>
+        <h3>${escapeHtml(pickText(loc, "تشكيلة الورشة قيد التجهيز", "Collection atelier en préparation"))}</h3>
         <p class="muted">${escapeHtml(t.notices.noCatalogYet)}</p>
         <div class="empty-actions">
           <a class="button button-primary" href="/${loc}/abayas">${escapeHtml(t.hero.ctaAbayas)}</a>
@@ -520,8 +1038,14 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
         </div>
       </div>`;
 
+  const heroArchInnerHtml = `<img class="hero-arch-img" src="${EDITORIAL_HERO_IMAGE}" alt="${escapeHtml(
+    pickText(loc, "عفاف الأصلي — عباية حرير خمري مطرزة بالذهبي في فناء جزائري", "AFAF EL ASLI — Abaya en soie bordeaux brodée or dans un patio algérien"),
+  )}" width="960" height="1200" loading="eager" fetchpriority="high" decoding="async" data-parallax="0.16">`;
+
+  const heroCaptionHtml = `<div class="visual-caption">${escapeHtml(pickText(loc, "ورشة عفاف الأصلي · الجزائر · DZD", "Atelier AFAF EL ASLI · Algérie · DZD"))}</div>`;
+
   return `<section class="hero container">
-    <div class="hero-copy">
+    <div class="hero-copy" data-reveal>
       <span class="eyebrow">${escapeHtml(t.hero.eyebrow)}</span>
       <h1>${escapeHtml(t.hero.headline)}</h1>
       <p>${escapeHtml(t.hero.subtitle)}</p>
@@ -530,32 +1054,40 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
         <a class="button button-outline" href="/${loc}/hijabs">${escapeHtml(t.hero.ctaHijabs)}</a>
       </div>
     </div>
-    <div class="hero-visual" aria-label="${escapeHtml(pickText(loc, "إطار عفاف الأصلي التحريري", "Cadre éditorial AFAF EL ASLI"))}">
-      <div class="hero-stamp">
-        <img src="${MASTER_LOGO_PATH}" alt="${escapeHtml(t.brand.nameLatin)}" width="48" height="50" fetchpriority="high" decoding="async">
+    <div class="hero-visual hero-arch-stage" data-tilt-3d data-reveal aria-label="${escapeHtml(pickText(loc, "إطار عفاف الأصلي التحريري", "Cadre éditorial AFAF EL ASLI"))}">
+      <div class="tilt-sheen" aria-hidden="true"></div>
+      <div class="hero-arch-frame">
+        ${heroArchInnerHtml}
       </div>
-      <div class="visual-caption">${escapeHtml(pickText(loc, "ورشة عفاف الأصلي · الجزائر · DZD", "Atelier AFAF EL ASLI · Algérie · DZD"))}</div>
+      <div class="hero-stamp">
+        <img src="${MASTER_LOGO_PATH}" alt="AFAF EL ASLI" width="52" height="52" fetchpriority="high" decoding="async">
+      </div>
+      ${heroCaptionHtml}
+      <div class="hero-cod-pill">
+        ${ICONS.truck}
+        <span>${escapeHtml(pickText(loc, "توصيل 69 ولاية · COD", "Livraison 69 wilayas · COD"))}</span>
+      </div>
     </div>
   </section>
 
   <section class="brand-story-strip" aria-label="${escapeHtml(pickText(loc, "التزامات الورشة", "Engagements de l'atelier"))}">
     <div class="container story-strip-grid">
-      <div class="story-pillar">
-        <span class="pillar-icon">${ICONS.shield}</span>
+      <div class="story-pillar" data-reveal data-reveal-delay="0">
+        <span class="pillar-icon">${ICONS.sparkles}</span>
         <div>
           <h3>${escapeHtml(t.trust?.craftTitle || pickText(loc, "خياطة ورشة جزائرية", "Savoir-faire d'atelier algérien"))}</h3>
           <p>${escapeHtml(t.trust?.craftDesc || pickText(loc, "تفاصيل موثّقة وخامات مختارة بعناية من ورشة عفاف الأصلي.", "Coupes soignées et matières sélectionnées en toute transparence par AFAF EL ASLI."))}</p>
         </div>
       </div>
-      <div class="story-pillar">
+      <div class="story-pillar" data-reveal data-reveal-delay="100">
         <span class="pillar-icon">${ICONS.truck}</span>
         <div>
           <h3>${escapeHtml(t.trust?.deliveryTitle || pickText(loc, "التوصيل إلى 69 ولاية", "Livraison 69 wilayas"))}</h3>
           <p>${escapeHtml(t.trust?.deliveryDesc || pickText(loc, "توصيل إلى المنزل أو استلام من مكتب الناقل (Stop Desk).", "Livraison à domicile ou retrait en bureau Stop Desk."))}</p>
         </div>
       </div>
-      <div class="story-pillar">
-        <span class="pillar-icon">${ICONS.check}</span>
+      <div class="story-pillar" data-reveal data-reveal-delay="200">
+        <span class="pillar-icon">${ICONS.shield}</span>
         <div>
           <h3>${escapeHtml(t.trust?.codTitle || pickText(loc, "الدفع نقداً عند الاستلام", "Paiement à la livraison"))}</h3>
           <p>${escapeHtml(t.trust?.codDesc || t.notices.guestCheckout)}</p>
@@ -566,7 +1098,7 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
 
   <section class="section">
     <div class="container">
-      <div class="section-heading">
+      <div class="section-heading" data-reveal>
         <div>
           <span class="eyebrow">${escapeHtml(pickText(loc, "المجموعات", "COLLECTIONS"))}</span>
           <h2>${escapeHtml(pickText(loc, "استكشفي إبداعات عفاف الأصلي", "Découvrez nos collections"))}</h2>
@@ -578,7 +1110,7 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
 
   <section class="section">
     <div class="container">
-      <div class="section-heading">
+      <div class="section-heading" data-reveal>
         <div>
           <span class="eyebrow">${escapeHtml(pickText(loc, "اختيارات الورشة", "SÉLECTION ATELIER"))}</span>
           <h2>${escapeHtml(pickText(loc, "القطع المميزة", "Pièces mises en avant"))}</h2>
@@ -807,6 +1339,7 @@ export function renderProductDetailPage({
 
   const enrichedVariants = safeVariants.map((v) => {
     const qty = resolveVariantStock(v, stockByVariant);
+    const active = v.isActive !== false;
     return {
       id: v.id ?? v.variantId ?? v.sku ?? "",
       sku: v.sku || "",
@@ -814,14 +1347,22 @@ export function renderProductDetailPage({
       colorHex: v.colorHex || v.color_hex || "",
       abayaSize: isAbaya ? (v.abayaSize ?? v.abaya_size ?? null) : null,
       fabric: v.fabric || v.attributes?.fabric || "",
+      priceFormatted:
+        v.priceFormatted ||
+        (Number.isSafeInteger(v.priceCentimes ?? v.price_centimes)
+          ? safeFormatDzd(v.priceCentimes ?? v.price_centimes, loc)
+          : priceText),
       availableQuantity: qty,
-      inStock: v.isActive !== false && qty > 0,
+      isActive: active,
+      inStock: active && qty > 0,
     };
   });
 
-  const totalAvailable = enrichedVariants.reduce((sum, v) => sum + (v.inStock ? v.availableQuantity : 0), 0);
-  const firstInStock = enrichedVariants.find((v) => v.inStock) || enrichedVariants[0] || null;
+  const activeVariants = enrichedVariants.filter((v) => v.isActive);
+  const totalAvailable = activeVariants.reduce((sum, v) => sum + (v.inStock ? v.availableQuantity : 0), 0);
+  const firstInStock = activeVariants.find((v) => v.inStock) || activeVariants[0] || null;
   const anyInStock = totalAvailable > 0;
+  const stockBadgeText = formatCleanStockBadge(loc, anyInStock, totalAvailable);
 
   const rawImages =
     Array.isArray(product.images) && product.images.length > 0
@@ -846,6 +1387,15 @@ export function renderProductDetailPage({
       : [];
   const has360 = frames360.length > 0;
 
+  // Hide carousel prev/next arrows completely when product has <= 1 image
+  const carouselControlsHtml =
+    images.length > 1
+      ? `<div class="embla-controls">
+          <button type="button" class="embla-btn embla-prev" data-embla-prev aria-label="${escapeHtml(pickText(loc, "الصورة السابقة", "Image précédente"))}">${ICONS.chevronLeft}</button>
+          <button type="button" class="embla-btn embla-next" data-embla-next aria-label="${escapeHtml(pickText(loc, "الصورة التالية", "Image suivante"))}">${ICONS.chevronRight}</button>
+        </div>`
+      : "";
+
   const mainGalleryHtml = images.length
     ? `<div class="pdp-gallery-embla" data-embla-root>
         <div class="embla-viewport" data-embla-viewport>
@@ -867,13 +1417,10 @@ export function renderProductDetailPage({
               .join("")}
           </div>
         </div>
-        <div class="embla-controls">
-          <button type="button" class="embla-btn embla-prev" data-embla-prev aria-label="${escapeHtml(pickText(loc, "الصورة السابقة", "Image précédente"))}"${images.length <= 1 ? " disabled" : ""}>${ICONS.chevronLeft}</button>
-          <button type="button" class="embla-btn embla-next" data-embla-next aria-label="${escapeHtml(pickText(loc, "الصورة التالية", "Image suivante"))}"${images.length <= 1 ? " disabled" : ""}>${ICONS.chevronRight}</button>
-        </div>
+        ${carouselControlsHtml}
       </div>`
     : `<div class="product-gallery-placeholder">
-        <span class="media-note">${escapeHtml(pickText(loc, "بانتظار الصور الموثقة من الورشة", "En attente des photos vérifiées de l'atelier"))}</span>
+        ${renderAtelierArchSvg({ variant: "card" })}
       </div>`;
 
   const thumbsHtml = images.length > 1
@@ -933,11 +1480,11 @@ export function renderProductDetailPage({
     </div>
   </div>`;
 
-  // Unique colors
+  // Unique colors from active variants
   const colorMap = new Map();
-  for (const v of enrichedVariants) {
+  for (const v of activeVariants) {
     if (v.colorName && !colorMap.has(v.colorName)) {
-      colorMap.set(v.colorName, v.colorHex);
+      colorMap.set(v.colorName, { hex: v.colorHex, variant: v });
     }
   }
   const colorSwatchesHtml = colorMap.size
@@ -945,10 +1492,10 @@ export function renderProductDetailPage({
         <div class="field-label"><span>${escapeHtml(pickText(loc, "اللون", "Couleur"))}</span><span data-selected-color-label>${escapeHtml(firstInStock?.colorName || "")}</span></div>
         <div class="option-row" role="radiogroup" aria-label="${escapeHtml(pickText(loc, "اختيار اللون", "Choix de la couleur"))}">
           ${Array.from(colorMap.entries())
-            .map(([cName, cHex], idx) => {
+            .map(([cName, meta], idx) => {
               const isSelected = firstInStock ? firstInStock.colorName === cName : idx === 0;
-              return `<button type="button" class="swatch-choice${isSelected ? " active" : ""}" data-color-option="${escapeHtml(cName)}" aria-pressed="${isSelected ? "true" : "false"}">
-                ${cHex ? `<span class="color-swatch" style="background:${escapeHtml(sanitizeHexColor(cHex))}"></span>` : ""}
+              return `<button type="button" class="swatch-choice${isSelected ? " active" : ""}" data-color-option="${escapeHtml(cName)}" data-variant-btn data-variant-group="color" data-variant-id="${escapeHtml(String(meta.variant?.id || ""))}" data-price="${escapeHtml(meta.variant?.priceFormatted || priceText)}" aria-pressed="${isSelected ? "true" : "false"}">
+                ${meta.hex ? `<span class="color-swatch" style="background:${escapeHtml(sanitizeHexColor(meta.hex))}"></span>` : ""}
                 <span>${escapeHtml(cName)}</span>
               </button>`;
             })
@@ -957,20 +1504,102 @@ export function renderProductDetailPage({
       </div>`
     : "";
 
-  // Abaya sizes 40–52 ONLY when categorySlug === "abayas"
-  const abayaSizeSectionHtml = isAbaya
-    ? `<div class="field-block" data-abaya-size-selector>
-        <div class="field-label">
-          <span>${escapeHtml(pickText(loc, "المقاس (عبايات)", "Taille (Abayas)"))}</span>
-          <span class="muted">${escapeHtml(pickText(loc, "دليل المقاسات الثابت", "Guide des tailles statique"))}</span>
-        </div>
-        <div class="option-row" role="radiogroup" aria-label="${escapeHtml(pickText(loc, "اختيار مقاس العباية", "Choix de la taille d'abaya"))}">
-          ${ABAYA_SIZES.map((sz) => {
-            const matchingVariant = enrichedVariants.find((v) => Number(v.abayaSize) === sz);
-            const isAvailable = Boolean(matchingVariant && matchingVariant.inStock);
-            const isSelected = firstInStock && Number(firstInStock.abayaSize) === sz;
-            return `<button type="button" class="size-choice${isSelected ? " active" : ""}${!isAvailable ? " unavailable" : ""}" data-size-option="${sz}" data-variant-id="${escapeHtml(String(matchingVariant?.id || ""))}"${!isAvailable ? " disabled" : ""} aria-pressed="${isSelected ? "true" : "false"}">${sz}</button>`;
-          }).join("")}
+  // Abaya sizes 40–52 ONLY when categorySlug === "abayas" AND ONLY render sizes present on active variants!
+  const existingAbayaSizes = isAbaya
+    ? ABAYA_SIZES.filter((sz) => activeVariants.some((v) => Number(v.abayaSize) === sz))
+    : [];
+
+  const abayaSizeSectionHtml =
+    isAbaya && existingAbayaSizes.length > 0
+      ? `<div class="field-block" data-abaya-size-selector>
+          <div class="field-label">
+            <span>${escapeHtml(pickText(loc, "المقاس (عبايات)", "Taille (Abayas)"))}</span>
+            <button type="button" class="size-guide-link" data-size-guide-open aria-haspopup="dialog" aria-controls="afaf-size-guide-modal">${ICONS.ruler}<span>${escapeHtml(pickText(loc, "دليل المقاسات", "Guide des tailles"))}</span></button>
+          </div>
+          <div class="option-row" role="radiogroup" aria-label="${escapeHtml(pickText(loc, "اختيار مقاس العباية", "Choix de la taille d'abaya"))}">
+            ${existingAbayaSizes
+              .map((sz) => {
+                const matchingVariant =
+                  activeVariants.find((v) => Number(v.abayaSize) === sz && v.inStock) ||
+                  activeVariants.find((v) => Number(v.abayaSize) === sz);
+                const isAvailable = Boolean(matchingVariant && matchingVariant.inStock);
+                const isSelected = firstInStock && Number(firstInStock.abayaSize) === sz;
+                const vStockLabel = formatCleanStockBadge(loc, isAvailable, matchingVariant?.availableQuantity || 0);
+                return `<button type="button" class="size-choice${isSelected ? " active" : ""}" data-size-option="${sz}" data-variant-id="${escapeHtml(String(matchingVariant?.id || ""))}" data-price="${escapeHtml(matchingVariant?.priceFormatted || priceText)}" data-stock="${escapeHtml(String(matchingVariant?.availableQuantity ?? 0))}" data-stock-label="${escapeHtml(vStockLabel)}"${!isAvailable ? " disabled" : ""} aria-pressed="${isSelected ? "true" : "false"}">${sz}</button>`;
+              })
+              .join("")}
+          </div>
+        </div>`
+      : isAbaya
+        ? `<div class="field-block" data-abaya-size-selector>
+            <div class="field-label">
+              <span>${escapeHtml(pickText(loc, "المقاس (عبايات)", "Taille (Abayas)"))}</span>
+              <button type="button" class="size-guide-link" data-size-guide-open aria-haspopup="dialog" aria-controls="afaf-size-guide-modal">${ICONS.ruler}<span>${escapeHtml(pickText(loc, "دليل المقاسات", "Guide des tailles"))}</span></button>
+            </div>
+          </div>`
+        : "";
+
+  const sizeGuideRows = [
+    { size: "40", chest: "90 – 94", hips: "98 – 102", length: "138 – 140" },
+    { size: "42", chest: "94 – 98", hips: "102 – 106", length: "140 – 142" },
+    { size: "44", chest: "98 – 102", hips: "106 – 110", length: "142 – 144" },
+    { size: "46", chest: "102 – 106", hips: "110 – 114", length: "144 – 146" },
+    { size: "48", chest: "106 – 112", hips: "114 – 120", length: "146 – 148" },
+    { size: "50", chest: "112 – 118", hips: "120 – 126", length: "148 – 150" },
+    { size: "52", chest: "118 – 124", hips: "126 – 132", length: "150 – 152" },
+  ];
+
+  const sizeGuideModalHtml = isAbaya
+    ? `<div id="afaf-size-guide-modal" class="size-guide-modal" data-size-guide-modal role="dialog" aria-modal="true" aria-labelledby="size-guide-modal-title" hidden>
+        <div class="size-guide-backdrop" data-size-guide-close></div>
+        <div class="size-guide-dialog">
+          <div class="size-guide-header">
+            <div>
+              <span class="eyebrow">${escapeHtml(pickText(loc, "ورشة عفاف الأصلي · 40–52", "ATELIER AFAF EL ASLI · 40–52"))}</span>
+              <h2 id="size-guide-modal-title">${escapeHtml(pickText(loc, "دليل مقاسات العبايات", "Guide des tailles Abayas"))}</h2>
+            </div>
+            <button type="button" class="size-guide-close" data-size-guide-close aria-label="${escapeHtml(pickText(loc, "إغلاق دليل المقاسات", "Fermer le guide des tailles"))}">&times;</button>
+          </div>
+          <p class="muted">${escapeHtml(
+            pickText(
+              loc,
+              "القياسات التالية بالسنتيمتر (سم) لقصّة العبايات المحتشمة الانسيابية في ورشة عفاف الأصلي.",
+              "Mesures indicatives en centimètres (cm) pour la coupe fluide et modeste de l'atelier AFAF EL ASLI.",
+            ),
+          )}</p>
+          <div class="size-guide-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>${escapeHtml(pickText(loc, "المقاس", "Taille"))}</th>
+                  <th>${escapeHtml(pickText(loc, "محيط الصدر (سم)", "Poitrine (cm)"))}</th>
+                  <th>${escapeHtml(pickText(loc, "محيط الأرداف (سم)", "Hanches (cm)"))}</th>
+                  <th>${escapeHtml(pickText(loc, "الطول التقريبي (سم)", "Longueur (cm)"))}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sizeGuideRows
+                  .map(
+                    (row) => `<tr>
+                      <td><strong>${row.size}</strong></td>
+                      <td>${row.chest}</td>
+                      <td>${row.hips}</td>
+                      <td>${row.length}</td>
+                    </tr>`,
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+          <div class="size-guide-tip">
+            ${escapeHtml(
+              pickText(
+                loc,
+                "نصيحة الورشة: إذا كنتِ بين مقاسين أو تفضّلين قصّة أكثر اتساعاً، يُنصح باختيار المقاس الأكبر. كما يتأكد فريقنا من مقاسك هاتفياً قبل الشحن.",
+                "Conseil d'atelier : si vous hésitez entre deux tailles ou préférez une aisance plus ample, choisissez la taille supérieure. Notre équipe confirme votre taille par téléphone avant expédition.",
+              ),
+            )}
+          </div>
         </div>
       </div>`
     : "";
@@ -1111,7 +1740,7 @@ export function renderProductDetailPage({
     "@graph": [productSchema, breadcrumbSchema],
   });
 
-  return `<section class="section" data-product-detail data-product-id="${escapeHtml(String(productId))}" data-category="${categorySlug}">
+  return `<section class="section" data-product-detail data-pdp-root data-product-id="${escapeHtml(String(productId))}" data-category="${categorySlug}">
     <script type="application/ld+json">${pdpJsonLd}</script>
     <div class="container">
       <nav class="breadcrumb" aria-label="${escapeHtml(pickText(loc, "مسار التنقل", "Fil d'Ariane"))}">
@@ -1133,18 +1762,15 @@ export function renderProductDetailPage({
         <div class="product-detail">
           <span class="eyebrow">${escapeHtml(t.nav[categorySlug])}</span>
           <h1>${escapeHtml(name)}</h1>
-          <div class="price" data-product-price>${escapeHtml(priceText)}</div>
-          ${variants.length ? `<div class="muted" data-product-skus>SKU: ${variants.map((v) => escapeHtml(v.sku || "")).filter(Boolean).join(" · ")}</div>` : ""}
+          <div class="price" data-product-price data-variant-price>${escapeHtml(priceText)}</div>
 
           <div class="stock-line ${anyInStock ? "in-stock" : "out-of-stock"}" data-stock-badge>
-            <span class="status-pill ${anyInStock ? "success" : ""}">${escapeHtml(
-              anyInStock
-                ? pickText(loc, `متوفر (${totalAvailable} قطعة)`, `En stock (${totalAvailable} disponible(s))`)
-                : pickText(loc, "غير متوفر حالياً", "Actuellement en rupture"),
-            )}</span>
+            <span class="status-pill ${anyInStock ? "success" : ""}" data-variant-stock>${escapeHtml(stockBadgeText)}</span>
           </div>
 
           ${description ? `<p class="lead">${escapeHtml(description)}</p>` : ""}
+
+          <input type="hidden" name="variantId" value="${escapeHtml(String(defaultVariantId))}" data-variant-input>
 
           ${colorSwatchesHtml}
           ${abayaSizeSectionHtml}
@@ -1163,6 +1789,7 @@ export function renderProductDetailPage({
               <span>${escapeHtml(pickText(loc, "المفضلة", "Favoris"))}</span>
             </button>
           </div>
+          <div data-pdp-feedback hidden></div>
           <p class="muted field-hint">${escapeHtml(t.cart.noReservationNote)}</p>
 
           ${renderCodTrustStrip(loc, t)}
@@ -1203,11 +1830,13 @@ export function renderProductDetailPage({
       </section>
     </div>
 
+    ${sizeGuideModalHtml}
+
     <div class="pdp-sticky-bar" data-pdp-sticky-bar role="region" aria-label="${escapeHtml(pickText(loc, "إضافة سريعة إلى السلة", "Ajout rapide au panier"))}">
       <div class="pdp-sticky-bar-inner">
         <div class="pdp-sticky-info pdp-sticky-bar-info">
           <strong class="pdp-sticky-title pdp-sticky-bar-title">${escapeHtml(name)}</strong>
-          <span class="pdp-sticky-price pdp-sticky-bar-price" data-sticky-price>${escapeHtml(priceText)}</span>
+          <span class="pdp-sticky-price pdp-sticky-bar-price" data-sticky-price data-variant-price>${escapeHtml(priceText)}</span>
         </div>
         <div class="pdp-sticky-bar-actions">
           <button type="button" class="button button-primary pdp-sticky-cta" data-add-to-cart data-product-id="${escapeHtml(String(productId))}" data-variant-id="${escapeHtml(String(defaultVariantId))}"${!anyInStock ? " disabled" : ""}>
@@ -1312,11 +1941,11 @@ export function renderCartPage({ locale = "ar", cart = null } = {}) {
                     safeFormatDzd(item.lineTotalCentimes ?? item.line_total_centimes, loc);
                   const itemId = item.id || item.variantId || item.sku || "";
                   const statusOk = !item.status || item.status === "AVAILABLE" || item.status === "OK";
-                  return `<tr data-cart-item-id="${escapeHtml(String(itemId))}">
+                  return `<tr data-cart-item-id="${escapeHtml(String(itemId))}" data-sku="${escapeHtml(String(item.sku || ""))}">
                     <td>
-                      <strong>${escapeHtml(item.productName || item.name || item.sku || "-")}</strong>
+                      <strong>${escapeHtml(item.productName || item.name || "-")}</strong>
                       <div class="muted small-meta">
-                        ${escapeHtml(item.colorName || "")}${item.abayaSize ? ` · ${escapeHtml(String(item.abayaSize))}` : ""}${item.sku ? ` · ${escapeHtml(item.sku)}` : ""}
+                        ${escapeHtml(item.colorName || "")}${item.abayaSize ? ` · ${escapeHtml(String(item.abayaSize))}` : ""}
                       </div>
                       <span class="status-pill ${statusOk ? "success" : ""}">${escapeHtml(
                         statusOk ? t.cart.available : item.status === "EXCEEDS_STOCK" ? t.cart.exceedsStock : t.cart.unavailable,
@@ -1437,7 +2066,7 @@ export function renderWishlistPage({ locale = "ar", wishlist = null } = {}) {
 }
 
 /**
- * 8. Checkout Page (/checkout)
+ * 8. Checkout Page (/checkout) — Frictionless Direct COD Guest Checkout
  */
 export function renderCheckoutPage({
   locale = "ar",
@@ -1490,6 +2119,11 @@ export function renderCheckoutPage({
 
   const defaultName = customer?.fullName || customer?.name || "";
   const defaultPhone = customer?.phone || "";
+  const checkoutSubtitle = pickText(
+    loc,
+    "طلب مباشر وسريع دون الحاجة لإنشاء حساب — الدفع نقداً عند الاستلام.",
+    "Commande directe sans création de compte — paiement en espèces à la livraison.",
+  );
 
   return `<section class="section" data-checkout-page>
     <div class="container">
@@ -1497,7 +2131,7 @@ export function renderCheckoutPage({
         <div>
           <span class="eyebrow">CHECKOUT · 69 WILAYAS · COD · DZD</span>
           <h1>${escapeHtml(t.checkout.title)}</h1>
-          <p>${escapeHtml(customer ? pickText(loc, `مرحباً ${defaultName || customer.email}`, `Bonjour ${defaultName || customer.email}`) : t.checkout.guestHint)}</p>
+          <p>${escapeHtml(checkoutSubtitle)}</p>
         </div>
       </div>
 
@@ -1630,10 +2264,11 @@ export function renderOrderConfirmationPage({ locale = "ar", order = null } = {}
           <p class="muted">${escapeHtml(
             pickText(
               loc,
-              "يرجى التأكد من المرجع العام للطلب أو تسجيل الدخول بحسابك للاطلاع على تفاصيلك.",
-              "Veuillez vérifier la référence publique de la commande ou vous connecter à votre compte.",
+              "يرجى التأكد من المرجع العام للطلب والمحاولة مجدداً عبر صفحة التتبع.",
+              "Veuillez vérifier la référence publique de votre commande sur la page de suivi.",
             ),
           )}</p>
+          <a class="button button-primary" href="/${loc}/track">${escapeHtml(t.tracking.title)}</a>
         </div>
       </div>
     </section>`;
@@ -1656,8 +2291,8 @@ export function renderOrderConfirmationPage({ locale = "ar", order = null } = {}
         <p class="muted">${escapeHtml(
           pickText(
             loc,
-            "حمايةً لخصوصيتك، تبقى البيانات الشخصية (الاسم الكامل، الهاتف، العنوان التفصيلي) محجوبة دون جلسة عميل موثّقة أو رمز وصول ضيف موقّع / رمز OTP مفعّل. آخر 4 أرقام من الهاتف وحدها لا تكفي أبداً لكشف البيانات الشخصية.",
-            "Pour protéger votre vie privée, les données personnelles (nom complet, téléphone, adresse détaillée) restent masquées sans session client authentifiée, jeton invité signé ou code OTP activé. Les 4 derniers chiffres du téléphone seuls ne permettent jamais d'accéder aux données personnelles.",
+            "حمايةً لخصوصيتك، تبقى البيانات الشخصية (الاسم الكامل، الهاتف، العنوان التفصيلي) محجوبة دون رمز وصول ضيف موقّع أو تحقق مفعّل. آخر 4 أرقام من الهاتف وحدها لا تكفي أبداً لكشف البيانات الشخصية.",
+            "Pour protéger votre vie privée, les données personnelles (nom complet, téléphone, adresse détaillée) restent masquées sans jeton invité signé ou vérification activée. Les 4 derniers chiffres du téléphone seuls ne permettent jamais d'accéder aux données personnelles.",
           ),
         )}</p>
       </div>`
@@ -1676,7 +2311,7 @@ export function renderOrderConfirmationPage({ locale = "ar", order = null } = {}
         <div class="summary-line"><span>${escapeHtml(t.checkout.deliveryFee)}</span><span>${escapeHtml(deliveryFee)}</span></div>
         <div class="summary-line total"><span>${escapeHtml(t.checkout.total)}</span><span>${escapeHtml(total)}</span></div>
         <div class="empty-actions">
-          <a class="button button-primary" href="/${loc}/tracking/${escapeHtml(publicRef)}">${escapeHtml(t.tracking.title)}</a>
+          <a class="button button-primary" href="/${loc}/track?ref=${encodeURIComponent(publicRef)}">${escapeHtml(t.tracking.title)}</a>
           <a class="button button-outline" href="/${loc}/abayas">${escapeHtml(t.cart.continueShopping)}</a>
         </div>
       </div>
@@ -1685,7 +2320,7 @@ export function renderOrderConfirmationPage({ locale = "ar", order = null } = {}
 }
 
 /**
- * 10. Order Tracking Page (/tracking or /tracking/:publicReference)
+ * 10. Order Tracking Page (/track)
  */
 export function renderOrderTrackingPage({ locale = "ar", trackingData = null, queryRef = "" } = {}) {
   const loc = resolveLocale(locale);
@@ -1697,13 +2332,13 @@ export function renderOrderTrackingPage({ locale = "ar", trackingData = null, qu
     <p class="muted">${escapeHtml(
       pickText(
         loc,
-        "سياسة الخصوصية للتتبع: يعرض التتبع العام حالة الطلب والمراحل الزمنية والولاية فقط. كشف البيانات الشخصية يتطلب تسجيل الدخول بحساب العميل أو رمز وصول ضيف موقّع أو تحقق OTP عند تفعيله — ولا يُطلب أو يُعتمد على آخر 4 أرقام من الهاتف أبداً.",
-        "Confidentialité du suivi : l'accès public affiche uniquement le statut, les étapes et la wilaya. L'accès aux données personnelles exige une session client authentifiée, un jeton invité signé ou un OTP activé — les 4 derniers chiffres du téléphone ne sont jamais demandés ni suffisants.",
+        "سياسة الخصوصية للتتبع: يعرض التتبع العام حالة الطلب والمراحل الزمنية والولاية فقط. كشف البيانات الشخصية يتطلب رمز وصول ضيف موقّع أو تحقق OTP عند تفعيله — ولا يُطلب أو يُعتمد على آخر 4 أرقام من الهاتف أبداً.",
+        "Confidentialité du suivi : l'accès public affiche uniquement le statut, les étapes et la wilaya. L'accès aux données personnelles exige un jeton invité signé ou un OTP activé — les 4 derniers chiffres du téléphone ne sont jamais demandés ni suffisants.",
       ),
     )}</p>
   </div>`;
 
-  const lookupFormHtml = `<form class="search-page-form" method="GET" action="/${loc}/tracking" data-tracking-lookup-form>
+  const lookupFormHtml = `<form class="search-page-form" method="GET" action="/${loc}/track" data-tracking-lookup-form>
     <label class="sr-only" for="tracking-ref-input">${escapeHtml(pickText(loc, "المرجع العام للطلب", "Référence publique de commande"))}</label>
     <input id="tracking-ref-input" class="form-control" type="text" name="ref" value="${escapeHtml(safeRef)}" placeholder="${escapeHtml(pickText(loc, "أدخلي المرجع العام للطلب (مثال: AFAF-...)", "Entrez la référence publique (ex: AFAF-...)"))}">
     <button class="button button-primary" type="submit">${ICONS.truck} <span>${escapeHtml(pickText(loc, "تتبع الطلب", "Suivre"))}</span></button>
@@ -1779,7 +2414,7 @@ export function renderOrderTrackingPage({ locale = "ar", trackingData = null, qu
 }
 
 /**
- * 11. Customer Auth Page (login | register | forgot-password)
+ * 11. Customer Auth Page (retained for direct route compatibility)
  */
 export function renderCustomerAuthPage({ locale = "ar", mode = "login" } = {}) {
   const loc = resolveLocale(locale);
@@ -1890,7 +2525,7 @@ export function renderCustomerAuthPage({ locale = "ar", mode = "login" } = {}) {
 }
 
 /**
- * 12. Customer Account Page (/account, /account/orders, /account/addresses)
+ * 12. Customer Account Page (retained for direct route compatibility)
  */
 export function renderCustomerAccountPage({
   locale = "ar",
@@ -1909,9 +2544,12 @@ export function renderCustomerAccountPage({
     return `<section class="section">
       <div class="container auth-container">
         <div class="surface-card empty-catalog-card">
-          <h1>${escapeHtml(pickText(loc, "يرجى تسجيل الدخول", "Connexion requise"))}</h1>
-          <p class="muted">${escapeHtml(pickText(loc, "سجّلي الدخول للوصول إلى حسابك وطلباتك وعناوينك المحفوظة.", "Connectez-vous pour accéder à votre profil, vos commandes et vos adresses enregistrées."))}</p>
-          <a class="button button-primary" href="/${loc}/account/login">${escapeHtml(pickText(loc, "تسجيل الدخول", "Se connecter"))}</a>
+          <h1>${escapeHtml(pickText(loc, "تتبع الطلبات مباشر دون حساب", "Commandes directes sans compte"))}</h1>
+          <p class="muted">${escapeHtml(pickText(loc, "يمكنك التسوق وتتبع طلباتك مباشرة باستخدام المرجع العام للطلب.", "Vous pouvez commander et suivre vos colis directement grâce à votre référence publique."))}</p>
+          <div class="empty-actions">
+            <a class="button button-primary" href="/${loc}/track">${escapeHtml(t.tracking.title)}</a>
+            <a class="button button-outline" href="/${loc}/abayas">${escapeHtml(t.hero.ctaAbayas)}</a>
+          </div>
         </div>
       </div>
     </section>`;
@@ -1960,7 +2598,7 @@ export function renderCustomerAccountPage({
                       <td><a href="/${loc}/order/${escapeHtml(ref)}"><strong>${escapeHtml(ref)}</strong></a></td>
                       <td><span class="status-pill">${escapeHtml(stLabel)}</span></td>
                       <td>${escapeHtml(tot)}</td>
-                      <td><a class="size-guide-link" href="/${loc}/tracking/${escapeHtml(ref)}">${escapeHtml(pickText(loc, "تتبع", "Suivre"))}</a></td>
+                      <td><a class="size-guide-link" href="/${loc}/track?ref=${encodeURIComponent(ref)}">${escapeHtml(pickText(loc, "تتبع", "Suivre"))}</a></td>
                     </tr>`;
                   })
                   .join("")}

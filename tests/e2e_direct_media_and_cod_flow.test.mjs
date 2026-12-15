@@ -513,3 +513,247 @@ test("Full E2E Flow: Admin Form/JSON Login -> Create Product + Direct Image -> S
     await new Promise((r) => server.close(r));
   }
 });
+
+test("Admin Product Edit (GET/PATCH /api/admin/products/:id), /ar/tracking & /fr/tracking, PDP canonical & per-page titles, and delivery quote 400 status", async () => {
+  const sharedPg = createSharedMockPgForMedia();
+  const baseRun = sharedPg.run.bind(sharedPg);
+  sharedPg.run = async (command, payload = {}) => {
+    if (command === "delivery_quote") {
+      if (payload.wilayaCode === "99" || payload.communeCode === "9999") {
+        return {
+          error: "INVALID_WILAYA_COMMUNE",
+          statusCode: 400,
+          message: "Invalid or mismatched Wilaya/Commune combination",
+        };
+      }
+      return {
+        wilayaCode: payload.wilayaCode,
+        communeCode: payload.communeCode,
+        serviceable: false,
+        options: [],
+      };
+    }
+    return baseRun(command, payload);
+  };
+
+  const sharedSecrets = {
+    sessionSecret: "e".repeat(40),
+    csrfSecret: "k".repeat(40),
+  };
+  const staffDirectory = [
+    {
+      id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      email: "editor@afaf-el-asli.dz",
+      fullName: "Atelier Editor",
+      roles: ["OWNER_SUPER_ADMIN"],
+      isActive: true,
+      plainPasswordForTest: "EditorStrongPass#2026",
+    },
+  ];
+
+  const handlerA = createRequestHandler({ ...sharedSecrets, staffDirectory, dbEngine: sharedPg });
+  const handlerB = createRequestHandler({ ...sharedSecrets, staffDirectory, dbEngine: sharedPg });
+  const serverA = createServer((req, res) => handlerA(req, res));
+  const serverB = createServer((req, res) => handlerB(req, res));
+  await new Promise((r) => serverA.listen(0, "127.0.0.1", r));
+  await new Promise((r) => serverB.listen(0, "127.0.0.1", r));
+  const baseA = `http://127.0.0.1:${serverA.address().port}`;
+  const baseB = `http://127.0.0.1:${serverB.address().port}`;
+
+  try {
+    // 1. Admin login
+    const loginRes = await fetch(`${baseA}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "editor@afaf-el-asli.dz", password: "EditorStrongPass#2026" }),
+    });
+    assert.equal(loginRes.status, 200);
+    const cookieA = `afaf_session=${extractCookies(loginRes).afaf_session}`;
+    const { csrfToken } = await loginRes.json();
+
+    // 2. Create product
+    const createRes = await fetch(`${baseA}/api/admin/products`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookieA, "x-csrf-token": csrfToken },
+      body: JSON.stringify({
+        categorySlug: "abayas",
+        slug: "abaya-noor-edit-test",
+        status: "PUBLISHED",
+        basePriceCentimes: 1200000,
+        translations: {
+          ar: { name: "عباية نور الأصلية", description: "وصف أولي" },
+          fr: { name: "Abaya Noor Originale", description: "Description initiale" },
+        },
+        variants: [
+          {
+            sku: "ABY-NOOR-42",
+            colorCode: "wine",
+            colorHex: "#64283E",
+            colorNameAr: "عنابي",
+            colorNameFr: "Bordeaux",
+            abayaSize: 42,
+            onHand: 5,
+            reserved: 0,
+          },
+          {
+            sku: "ABY-NOOR-44",
+            colorCode: "wine",
+            colorHex: "#64283E",
+            colorNameAr: "عنابي",
+            colorNameFr: "Bordeaux",
+            abayaSize: 44,
+            onHand: 4,
+            reserved: 0,
+          },
+        ],
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const { id: productId, slug } = await createRes.json();
+
+    // 3. Unauthenticated GET /api/admin/products/:id -> 401
+    const unauthGet = await fetch(`${baseA}/api/admin/products/${productId}`);
+    assert.equal(unauthGet.status, 401);
+
+    // 4. Authenticated GET /api/admin/products/:id on cold Instance B -> 200 with full product
+    const getB = await fetch(`${baseB}/api/admin/products/${productId}`, {
+      headers: { Cookie: cookieA },
+    });
+    assert.equal(getB.status, 200);
+    const getBJson = await getB.json();
+    assert.equal(getBJson.ok, true);
+    assert.equal(getBJson.product.id, productId);
+    assert.equal(getBJson.product.variants.length, 2);
+    assert.equal(getBJson.product.translations.fr.name, "Abaya Noor Originale");
+
+    // 5. Reject invalid Abaya size (45) without mutating product
+    const badSizePatch = await fetch(`${baseA}/api/admin/products/${productId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookieA, "x-csrf-token": csrfToken },
+      body: JSON.stringify({
+        variants: [
+          { sku: "ABY-NOOR-45", colorCode: "noir", colorHex: "#111111", abayaSize: 45, onHand: 3 },
+        ],
+      }),
+    });
+    assert.equal(badSizePatch.status, 400);
+
+    // 6. Reject Hijab with numeric abayaSize (46)
+    const badHijabPatch = await fetch(`${baseA}/api/admin/products/${productId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookieA, "x-csrf-token": csrfToken },
+      body: JSON.stringify({
+        categorySlug: "hijabs",
+        variants: [
+          { sku: "HIJ-NOOR-46", colorCode: "noir", colorHex: "#111111", abayaSize: 46, onHand: 3 },
+        ],
+      }),
+    });
+    assert.equal(badHijabPatch.status, 400);
+
+    // 7. Full PATCH /api/admin/products/:id (price, translations, sizes 44 & 48, new colorHex & stock, reusing ABY-NOOR-44 without DUPLICATE_SKU)
+    const patchRes = await fetch(`${baseA}/api/admin/products/${productId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookieA, "x-csrf-token": csrfToken },
+      body: JSON.stringify({
+        status: "PUBLISHED",
+        basePriceCentimes: 1550000,
+        translations: {
+          ar: { name: "عباية نور المحدّثة", description: "وصف محدث" },
+          fr: { name: "Abaya Noor Mise à Jour", description: "Description mise à jour" },
+        },
+        variants: [
+          {
+            sku: "ABY-NOOR-44",
+            colorCode: "emerald",
+            colorHex: "#1B4D3E",
+            colorNameAr: "زمردي",
+            colorNameFr: "Émeraude",
+            abayaSize: 44,
+            onHand: 9,
+          },
+          {
+            sku: "ABY-NOOR-48",
+            colorCode: "emerald",
+            colorHex: "#1B4D3E",
+            colorNameAr: "زمردي",
+            colorNameFr: "Émeraude",
+            abayaSize: 48,
+            stock: 7,
+          },
+        ],
+      }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patchJson = await patchRes.json();
+    assert.equal(patchJson.ok, true);
+    assert.equal(patchJson.product.basePriceCentimes, 1550000);
+    assert.equal(patchJson.product.translations.ar.name, "عباية نور المحدّثة");
+    assert.deepEqual(
+      patchJson.product.variants.map((v) => ({ size: v.abayaSize, hex: v.colorHex, onHand: v.onHand })),
+      [
+        { size: 44, hex: "#1B4D3E", onHand: 9 },
+        { size: 48, hex: "#1B4D3E", onHand: 7 },
+      ],
+    );
+
+    // Verify cold Instance B sees updated product after sync
+    const getAfterPatchB = await fetch(`${baseB}/api/admin/products/${productId}`, {
+      headers: { Cookie: cookieA },
+    });
+    assert.equal(getAfterPatchB.status, 200);
+    const afterPatchJson = await getAfterPatchB.json();
+    assert.equal(afterPatchJson.product.basePriceCentimes, 1550000);
+    assert.deepEqual(afterPatchJson.product.variants.map((v) => v.abayaSize), [44, 48]);
+
+    // 8. /ar/tracking & /fr/tracking never 404
+    const [trackAr, trackFr] = await Promise.all([
+      fetch(`${baseA}/ar/tracking`),
+      fetch(`${baseA}/fr/tracking`),
+    ]);
+    assert.equal(trackAr.status, 200);
+    assert.equal(trackFr.status, 200);
+    const trackArHtml = await trackAr.text();
+    assert.ok(trackArHtml.includes("<title>تتبع الشحنة والطلب — عفاف الأصلي | AFAF EL ASLI</title>"));
+
+    // 9. PDP canonicalUrl points to exact product URL & unique per-page <title>
+    const [pdpAr, pdpFr, abayasFr, hijabsFr, cartFr, faqFr] = await Promise.all([
+      fetch(`${baseA}/ar/products/${slug}`),
+      fetch(`${baseA}/fr/products/${slug}`),
+      fetch(`${baseA}/fr/abayas`),
+      fetch(`${baseA}/fr/hijabs`),
+      fetch(`${baseA}/fr/cart`),
+      fetch(`${baseA}/fr/faq`),
+    ]);
+    assert.equal(pdpAr.status, 200);
+    assert.equal(pdpFr.status, 200);
+    const pdpArHtml = await pdpAr.text();
+    const pdpFrHtml = await pdpFr.text();
+    assert.ok(
+      pdpArHtml.includes(`/ar/products/${slug}"`) && pdpArHtml.includes('<link rel="canonical"'),
+      "AR PDP canonical link must include exact /ar/products/:slug path",
+    );
+    assert.ok(
+      pdpFrHtml.includes(`/fr/products/${slug}"`) && pdpFrHtml.includes('<link rel="canonical"'),
+      "FR PDP canonical link must include exact /fr/products/:slug path",
+    );
+    assert.ok(pdpArHtml.includes("<title>عباية نور المحدّثة — عفاف الأصلي | AFAF EL ASLI</title>"));
+    assert.ok(pdpFrHtml.includes("<title>Abaya Noor Mise à Jour — عفاف الأصلي | AFAF EL ASLI</title>"));
+    assert.ok((await abayasFr.text()).includes("<title>Abayas — عفاف الأصلي | AFAF EL ASLI</title>"));
+    assert.ok((await hijabsFr.text()).includes("<title>Hijabs — عفاف الأصلي | AFAF EL ASLI</title>"));
+    assert.ok((await cartFr.text()).includes("<title>Panier — عفاف الأصلي | AFAF EL ASLI</title>"));
+    assert.ok((await faqFr.text()).includes("<title>FAQ — عفاف الأصلي | AFAF EL ASLI</title>"));
+
+    // 10. /api/delivery/quote & /api/delivery/quotes return HTTP 400 when statusCode is 400
+    const [badQuote1, badQuote2] = await Promise.all([
+      fetch(`${baseA}/api/delivery/quote?wilaya=99&commune=9999`),
+      fetch(`${baseA}/api/delivery/quotes?wilaya=99&commune=9999`),
+    ]);
+    assert.equal(badQuote1.status, 400);
+    assert.equal(badQuote2.status, 400);
+    assert.equal((await badQuote1.json()).error, "INVALID_WILAYA_COMMUNE");
+  } finally {
+    await new Promise((r) => serverA.close(r));
+    await new Promise((r) => serverB.close(r));
+  }
+});
