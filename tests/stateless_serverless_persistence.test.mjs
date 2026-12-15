@@ -44,11 +44,22 @@ function createSharedMockPgEngine() {
           const p = products.get(payload.productId);
           if (p) {
             p.media = p.media || [];
-            if (!p.media.some((m) => m.id === payload.media.id)) {
+            const idx = p.media.findIndex((m) => m.id === payload.media.id);
+            if (idx >= 0) {
+              p.media[idx] = structuredClone(payload.media);
+            } else {
               p.media.push(structuredClone(payload.media));
             }
           }
           return { ok: true, id: payload.media?.id };
+        }
+
+        case "catalog_get_media_by_id": {
+          for (const p of products.values()) {
+            const hit = (p.media || []).find((m) => m.id === payload.mediaId);
+            if (hit) return { media: structuredClone(hit) };
+          }
+          return { media: null };
         }
 
         case "catalog_list_all":
@@ -149,7 +160,15 @@ function createSharedMockPgEngine() {
 }
 
 function extractCookies(res) {
-  const raw = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+  let raw = [];
+  if (typeof res.headers.getSetCookie === "function") {
+    raw = res.headers.getSetCookie();
+  } else {
+    const combined = res.headers.get("set-cookie");
+    if (combined) {
+      raw = combined.split(/(?:,\s*)(?=[A-Za-z0-9_-]+=)/);
+    }
+  }
   const map = {};
   for (const header of raw) {
     const [pair] = header.split(";");

@@ -336,6 +336,8 @@ function icon(name) {
       return `<svg ${base}><polyline points="20 6 9 17 4 12"/></svg>`;
     case "x":
       return `<svg ${base}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+    case "menu":
+      return `<svg ${base}><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>`;
     default:
       return `<svg ${base}><circle cx="12" cy="12" r="4"/></svg>`;
   }
@@ -367,6 +369,7 @@ const ADMIN_LUXURY_STYLES = `
   }
   .aw-body {
     margin: 0;
+    overflow-x: clip;
     background: var(--aw-porcelain);
     color: var(--aw-espresso);
     font-family: var(--font-ui, "Inter", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif);
@@ -922,9 +925,23 @@ const ADMIN_LUXURY_STYLES = `
 
   @media (max-width: 1024px) {
     .aw-admin-layout { grid-template-columns: 1fr; }
-    .aw-sidebar { position: static; height: auto; border-inline-end: none; border-bottom: 1px solid var(--aw-border); }
     .aw-grid-2, .aw-form-grid { grid-template-columns: 1fr; }
-    .aw-topbar, .aw-main { padding-inline: 20px; }
+    .aw-topbar, .aw-main { padding-inline: 18px; }
+  }
+  @media (max-width: 768px) {
+    .aw-input, .aw-select, .aw-textarea, .aw-input--sm, .aw-select--sm, .aw-input--xs {
+      font-size: 16px;
+      min-height: 44px;
+    }
+    .aw-btn, .aw-btn--sm, .aw-btn--xs { min-height: 44px; }
+  }
+  @media (max-width: 640px) {
+    .aw-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .aw-kpi-card { padding: 14px 12px; }
+    .aw-kpi-value { font-size: 1.2rem; }
+    .aw-topbar { padding: 12px 14px; }
+    .aw-main { padding: 16px 12px 44px; gap: 16px; }
+    .aw-card { padding: 16px 14px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .aw-body * { transition-duration: 0.01ms !important; }
@@ -958,9 +975,9 @@ export function renderAdminLoginPage({ locale = "ar", csrfToken = "" } = {}) {
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(t(loc, "تسجيل دخول الإدارة — عفاف الأصلي", "Connexion Administration — AFAF EL ASLI"))}</title>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css" />
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=3" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js" defer></script>
+  <script src="/assets/atelier-client.js?v=3" defer></script>
 </head>
 <body class="aw-body aw-admin-login-page">
   <main class="aw-login-shell" aria-label="${escapeHtml(t(loc, "بوابة الإدارة", "Portail d'administration"))}">
@@ -1117,22 +1134,28 @@ export function renderAdminShell({
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(resolvedTitle)} — AFAF EL ASLI</title>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css" />
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=3" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js" defer></script>
+  <script src="/assets/atelier-client.js?v=3" defer></script>
 </head>
 <body class="aw-body aw-admin-body">
   <a class="aw-skip-link" href="#admin-main-content">${escapeHtml(t(loc, "تخطي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
   <div class="aw-admin-layout">
-    <aside class="aw-sidebar" style="background:#FFFCF8" aria-label="${escapeHtml(t(loc, "قائمة الإدارة", "Navigation Administration"))}">
+    <div class="aw-sidebar-backdrop" data-admin-sidebar-backdrop aria-hidden="true"></div>
+    <aside id="aw-admin-sidebar" class="aw-sidebar" data-admin-sidebar style="background:#FFFCF8" aria-label="${escapeHtml(t(loc, "قائمة الإدارة", "Navigation Administration"))}">
       <div class="aw-sidebar-brand">
-        <a class="aw-brand-lockup" href="/admin/dashboard?locale=${loc}">
-          <img class="aw-brand-logo" src="${BRAND_LOGO_URL}" alt="AFAF EL ASLI" width="40" height="40" />
-          <div class="aw-brand-text">
-            <span class="aw-brand-title">AFAF EL ASLI</span>
-            <span class="aw-brand-sub">${escapeHtml(t(loc, "عفاف الأصلي · الإدارة", "Atelier Back-Office"))}</span>
-          </div>
-        </a>
+        <div class="aw-sidebar-brand-row">
+          <a class="aw-brand-lockup" href="/admin/dashboard?locale=${loc}">
+            <img class="aw-brand-logo" src="${BRAND_LOGO_URL}" alt="AFAF EL ASLI" width="40" height="40" />
+            <div class="aw-brand-text">
+              <span class="aw-brand-title">AFAF EL ASLI</span>
+              <span class="aw-brand-sub">${escapeHtml(t(loc, "عفاف الأصلي · الإدارة", "Atelier Back-Office"))}</span>
+            </div>
+          </a>
+          <button type="button" class="aw-sidebar-close" data-admin-menu-close aria-label="${escapeHtml(t(loc, "إغلاق القائمة", "Fermer le menu"))}">
+            ${icon("x")}
+          </button>
+        </div>
       </div>
 
       <nav class="aw-sidebar-nav">
@@ -1162,9 +1185,14 @@ export function renderAdminShell({
 
     <div class="aw-admin-content">
       <header class="aw-topbar">
-        <div class="aw-topbar-heading">
-          <h1 class="aw-page-title">${escapeHtml(resolvedTitle)}</h1>
-          <p class="aw-topbar-subtitle">AFAF EL ASLI · ${escapeHtml(t(loc, "لوحة الإدارة المركزية", "Console d'administration"))}</p>
+        <div class="aw-topbar-start">
+          <button type="button" class="aw-menu-toggle" data-admin-menu-toggle aria-expanded="false" aria-controls="aw-admin-sidebar" aria-label="${escapeHtml(t(loc, "فتح القائمة", "Ouvrir le menu"))}">
+            ${icon("menu")}
+          </button>
+          <div class="aw-topbar-heading">
+            <h1 class="aw-page-title">${escapeHtml(resolvedTitle)}</h1>
+            <p class="aw-topbar-subtitle">AFAF EL ASLI · ${escapeHtml(t(loc, "لوحة الإدارة المركزية", "Console d'administration"))}</p>
+          </div>
         </div>
         <div class="aw-topbar-meta">
           <a class="aw-btn aw-btn--soft aw-btn--sm" href="/${loc}" target="_blank" rel="noopener noreferrer">
@@ -1401,6 +1429,32 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
             </div>
           </div>
 
+          <div class="aw-form-grid">
+            <div class="aw-field">
+              <label class="aw-label" for="prod-status">${escapeHtml(t(loc, "حالة النشر", "Statut de publication"))}</label>
+              <select id="prod-status" class="aw-select" name="status">
+                <option value="PUBLISHED" selected>${escapeHtml(t(loc, "منشور (ظاهر في المتجر)", "Publié (visible en boutique)"))}</option>
+                <option value="DRAFT">${escapeHtml(t(loc, "مسودة (مخفي مؤقتاً)", "Brouillon (masqué)"))}</option>
+              </select>
+            </div>
+
+            <div class="aw-field">
+              <label class="aw-label" for="prod-initial-stock">${escapeHtml(t(loc, "المخزون الأولي لكل مقاس", "Stock initial par variante"))}</label>
+              <input id="prod-initial-stock" class="aw-input" type="number" name="initialStock" min="0" step="1" value="10" inputmode="numeric" required />
+            </div>
+          </div>
+
+          <div class="aw-form-grid">
+            <div class="aw-field">
+              <label class="aw-label" for="prod-color-ar">${escapeHtml(t(loc, "اسم اللون بالعربية", "Nom de la couleur (AR)"))}</label>
+              <input id="prod-color-ar" class="aw-input" type="text" name="colorNameAr" dir="rtl" value="عنابي" placeholder="عنابي" />
+            </div>
+            <div class="aw-field">
+              <label class="aw-label" for="prod-color-fr">${escapeHtml(t(loc, "اسم اللون بالفرنسية", "Nom de la couleur (FR)"))}</label>
+              <input id="prod-color-fr" class="aw-input" type="text" name="colorNameFr" dir="ltr" value="Bordeaux" placeholder="Bordeaux" />
+            </div>
+          </div>
+
           <fieldset class="aw-fieldset" data-abaya-sizes-group>
             <legend class="aw-label">${escapeHtml(t(loc, "مقاسات العباية (40 إلى 52 — مفعّلة للعبايات فقط)", "Tailles Abaya (40 à 52 — actives uniquement pour les Abayas)"))}</legend>
             <div class="aw-size-grid">
@@ -1448,7 +1502,7 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
               <div class="aw-dropzone-inner">
                 ${icon("upload")}
                 <p>${escapeHtml(t(loc, "اسحب عدة صور هنا (WebP / PNG / JPG) وحدد الصورة الرئيسية للغلاف", "Déposez plusieurs images ici (WebP / PNG / JPG) et choisissez la couverture principale"))}</p>
-                <input type="file" name="mediaFiles" accept="image/webp,image/png,image/jpeg" multiple data-media-file-input />
+                <input type="file" name="mediaFiles" accept="image/jpeg,image/png,image/webp,image/*" multiple data-media-file-input />
                 <label class="aw-checkbox-inline">
                   <input type="checkbox" name="isPrimaryCover" value="true" checked data-primary-cover-toggle />
                   <span>${escapeHtml(t(loc, "تعيين الصورة الأولى كغلاف رئيسي", "Définir la première image comme couverture principale"))}</span>
@@ -1475,6 +1529,8 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
               </div>
             </div>
           </div>
+
+          <div class="aw-form-feedback" data-form-feedback role="alert" aria-live="polite" hidden></div>
 
           <div class="aw-form-actions">
             <button type="submit" class="aw-btn aw-btn--primary">
@@ -2199,7 +2255,7 @@ export function renderAdminStaffView({ locale = "ar", staff = [], actor = null }
                   canManage && id
                     ? `<details class="aw-inline-details">
                         <summary class="aw-btn aw-btn--soft aw-btn--xs">${escapeHtml(t(loc, "تعديل الأدوار", "Modifier rôles"))}</summary>
-                        <form class="aw-form aw-form--compact" data-staff-roles-form data-endpoint="/api/admin/staff/${escapeHtml(encodeURIComponent(id))}/roles">
+                        <form class="aw-form aw-form--compact" data-staff-roles-form data-method="PATCH" data-endpoint="/api/admin/staff/${escapeHtml(encodeURIComponent(id))}/roles">
                           <div class="aw-role-check-list">${roleCheckboxes}</div>
                           <button type="submit" class="aw-btn aw-btn--primary aw-btn--xs">${escapeHtml(t(loc, "حفظ الأدوار", "Enregistrer"))}</button>
                         </form>
@@ -2334,7 +2390,7 @@ export function renderAdminSettingsView({ locale = "ar", settings = {}, actor = 
       </div>
       ${
         canWrite
-          ? `<form class="aw-form" data-setting-form data-setting-key="${escapeHtml(spec.key)}" data-endpoint="/api/admin/settings/${escapeHtml(spec.key)}">
+          ? `<form class="aw-form" data-setting-form data-method="PUT" data-setting-key="${escapeHtml(spec.key)}" data-endpoint="/api/admin/settings/${escapeHtml(spec.key)}">
               <textarea class="aw-textarea aw-code-input" name="valueJson" rows="4" dir="ltr" aria-label="${escapeHtml(spec.key)}">${escapeHtml(safeJson)}</textarea>
               <div class="aw-form-actions">
                 <button type="submit" class="aw-btn aw-btn--primary aw-btn--sm">${escapeHtml(t(loc, "حفظ الإعداد", "Enregistrer"))}</button>

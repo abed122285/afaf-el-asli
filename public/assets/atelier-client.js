@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AFAF EL ASLI (عفاف الأصلي) — Atelier Client Runtime
+   AFAF EL ASLI (عفاف الأصلي) — Atelier Client Runtime v3
    Strict Vanilla Browser JS | Zero Dependencies | CSP-Safe (No eval/innerHTML)
    ========================================================================== */
 (function () {
@@ -12,21 +12,67 @@
   }
 
   function getLocale(el) {
-    if (el && el.getAttribute("data-locale")) {
+    if (el && el.getAttribute && el.getAttribute("data-locale")) {
       return el.getAttribute("data-locale");
     }
     var htmlLang = document.documentElement.getAttribute("lang") || "ar";
     return htmlLang.toLowerCase().indexOf("fr") === 0 ? "fr" : "ar";
   }
 
+  function msg(locale, ar, fr) {
+    return locale === "fr" ? fr : ar;
+  }
+
+  function formatErrorMessage(res, locale, fallbackAr, fallbackFr) {
+    if (res && res.error && typeof res.error === "string") {
+      return res.error;
+    }
+    return msg(locale, fallbackAr || "حدث خطأ أثناء تنفيذ الطلب.", fallbackFr || "Une erreur s'est produite.");
+  }
+
   function setFeedback(container, type, message) {
-    if (!container) return;
+    if (!container) {
+      showToast(type, message);
+      return;
+    }
     clearNode(container);
-    container.className = "afa-alert " + (type === "success" ? "afa-alert-success" : type === "warning" ? "afa-alert-warning" : "afa-alert-error");
+    var toneClass =
+      type === "success"
+        ? "afa-alert-success"
+        : type === "warning"
+          ? "afa-alert-warning"
+          : type === "info"
+            ? "afa-alert-info"
+            : "afa-alert-error";
+    container.className = "afa-alert " + toneClass;
     var span = document.createElement("span");
     span.textContent = message;
     container.appendChild(span);
     container.removeAttribute("hidden");
+  }
+
+  function showToast(type, message) {
+    if (!message) return;
+    var host = document.querySelector("[data-afa-toast-host]");
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "afa-toast-host";
+      host.setAttribute("data-afa-toast-host", "");
+      host.setAttribute("role", "status");
+      host.setAttribute("aria-live", "polite");
+      document.body.appendChild(host);
+    }
+    var toast = document.createElement("div");
+    toast.className =
+      "afa-toast " +
+      (type === "success" ? "afa-toast--success" : type === "error" ? "afa-toast--error" : "");
+    toast.textContent = message;
+    host.appendChild(toast);
+    setTimeout(function () {
+      if (toast.parentNode) {
+        toast.parentNode.removeChild(toast);
+      }
+    }, 4200);
   }
 
   /* ------------------------------------------------------------------------
@@ -86,10 +132,9 @@
       headers: headers,
       body: method === "GET" || method === "HEAD" ? undefined : body,
       credentials: "same-origin",
-    }).then(function (response) {
-      return response
-        .text()
-        .then(function (raw) {
+    })
+      .then(function (response) {
+        return response.text().then(function (raw) {
           var parsed = null;
           if (raw) {
             try {
@@ -105,7 +150,16 @@
             error: response.ok ? null : (parsed && (parsed.message || parsed.error)) || "REQUEST_FAILED",
           };
         });
-    });
+      })
+      .catch(function () {
+        var locale = getLocale();
+        return {
+          ok: false,
+          status: 0,
+          data: null,
+          error: msg(locale, "تعذر الاتصال بالخادم. يرجى التحقق من الشبكة والمحاولة مجدداً.", "Impossible de joindre le serveur. Vérifiez votre connexion."),
+        };
+      });
   }
 
   function formToJson(form) {
@@ -121,29 +175,152 @@
         out[key] = value;
       }
     });
+
+    // Group checkboxes by name: single checkbox -> boolean, multi-checkbox group -> string[]
     var checkboxes = form.querySelectorAll('input[type="checkbox"]');
+    var counts = {};
     for (var i = 0; i < checkboxes.length; i += 1) {
-      var cb = checkboxes[i];
-      if (cb.name) {
+      var name = checkboxes[i].name;
+      if (name) {
+        counts[name] = (counts[name] || 0) + 1;
+      }
+    }
+    for (var j = 0; j < checkboxes.length; j += 1) {
+      var cb = checkboxes[j];
+      if (!cb.name) continue;
+      if (counts[cb.name] === 1) {
         out[cb.name] = Boolean(cb.checked);
+      } else {
+        if (!Array.isArray(out[cb.name])) {
+          out[cb.name] = out[cb.name] ? [out[cb.name]] : [];
+        }
       }
     }
     return out;
   }
 
+  function updateCartBadges(count) {
+    if (count === null || count === undefined) return;
+    var nodes = document.querySelectorAll("[data-cart-count], [data-cart-badge]");
+    for (var i = 0; i < nodes.length; i += 1) {
+      nodes[i].textContent = String(count);
+    }
+  }
+
   /* ------------------------------------------------------------------------
-     2. Storefront: Smart Search Autocomplete ([data-search-input])
+     2. Mobile Drawers: Admin Off-Canvas Sidebar & Storefront Mobile Nav
+     ------------------------------------------------------------------------ */
+
+  function initAdminSidebarDrawer() {
+    var toggleBtn = document.querySelector("[data-admin-menu-toggle]");
+    var sidebar = document.querySelector("[data-admin-sidebar]") || document.querySelector(".aw-sidebar");
+    var backdrop = document.querySelector("[data-admin-sidebar-backdrop]");
+    var closeBtn = document.querySelector("[data-admin-menu-close]");
+    if (!toggleBtn || !sidebar) return;
+
+    function setOpen(open) {
+      var isOpen = Boolean(open);
+      sidebar.classList.toggle("is-open", isOpen);
+      if (backdrop) {
+        backdrop.classList.toggle("is-open", isOpen);
+        backdrop.setAttribute("aria-hidden", isOpen ? "false" : "true");
+      }
+      document.body.classList.toggle("is-admin-drawer-open", isOpen);
+      toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      if (isOpen && closeBtn && typeof closeBtn.focus === "function") {
+        closeBtn.focus();
+      } else if (!isOpen && typeof toggleBtn.focus === "function" && document.activeElement && sidebar.contains(document.activeElement)) {
+        toggleBtn.focus();
+      }
+    }
+
+    toggleBtn.addEventListener("click", function () {
+      var currentlyOpen = sidebar.classList.contains("is-open");
+      setOpen(!currentlyOpen);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", function () {
+        setOpen(false);
+      });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener("click", function () {
+        setOpen(false);
+      });
+    }
+
+    var navLinks = sidebar.querySelectorAll(".aw-nav-link");
+    for (var i = 0; i < navLinks.length; i += 1) {
+      navLinks[i].addEventListener("click", function () {
+        if (window.innerWidth <= 1024) {
+          setOpen(false);
+        }
+      });
+    }
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && sidebar.classList.contains("is-open")) {
+        setOpen(false);
+      }
+    });
+  }
+
+  function initStorefrontMobileMenu() {
+    var toggles = document.querySelectorAll("[data-mobile-menu-toggle]");
+    for (var i = 0; i < toggles.length; i += 1) {
+      (function (btn) {
+        var targetId = btn.getAttribute("aria-controls") || "primary-nav-drawer";
+        var nav = document.getElementById(targetId) || document.querySelector(".primary-nav");
+        if (!nav) return;
+
+        function setNavOpen(open) {
+          var isOpen = Boolean(open);
+          nav.classList.toggle("is-open", isOpen);
+          btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        }
+
+        btn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          setNavOpen(!nav.classList.contains("is-open"));
+        });
+
+        var links = nav.querySelectorAll("a");
+        for (var j = 0; j < links.length; j += 1) {
+          links[j].addEventListener("click", function () {
+            setNavOpen(false);
+          });
+        }
+
+        document.addEventListener("keydown", function (ev) {
+          if (ev.key === "Escape" && nav.classList.contains("is-open")) {
+            setNavOpen(false);
+          }
+        });
+
+        document.addEventListener("click", function (ev) {
+          if (nav.classList.contains("is-open") && !nav.contains(ev.target) && !btn.contains(ev.target)) {
+            setNavOpen(false);
+          }
+        });
+      })(toggles[i]);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     3. Storefront: Smart Search Autocomplete ([data-search-input])
      ------------------------------------------------------------------------ */
 
   function initSearchAutocomplete() {
     var inputs = document.querySelectorAll("[data-search-input]");
     for (var i = 0; i < inputs.length; i += 1) {
       (function (input) {
-        var wrapper = input.closest(".afa-search") || input.parentElement;
+        var wrapper = input.closest(".afa-search, .header-search, [data-search-form]") || input.parentElement;
         var dropdownId = input.getAttribute("data-search-target") || input.getAttribute("aria-controls");
         var dropdown = dropdownId
           ? document.getElementById(dropdownId)
-          : wrapper && wrapper.querySelector("[data-search-results]");
+          : wrapper && wrapper.querySelector("[data-search-results], [data-search-suggestions]");
         if (!dropdown) return;
 
         var timer = null;
@@ -151,6 +328,7 @@
 
         function closeDropdown() {
           dropdown.classList.remove("is-open");
+          dropdown.setAttribute("hidden", "");
           input.setAttribute("aria-expanded", "false");
         }
 
@@ -159,7 +337,7 @@
           if (!items || items.length === 0) {
             var empty = document.createElement("div");
             empty.className = "afa-search-empty";
-            empty.textContent = locale === "fr" ? "Aucun résultat trouvé" : "لا توجد نتائج مطابقة";
+            empty.textContent = msg(locale, "لا توجد نتائج مطابقة", "Aucun résultat trouvé");
             dropdown.appendChild(empty);
           } else {
             for (var j = 0; j < items.length; j += 1) {
@@ -167,7 +345,7 @@
               var link = document.createElement("a");
               link.className = "afa-search-item";
               link.setAttribute("role", "option");
-              link.setAttribute("href", item.url || (item.slug ? "/products/" + encodeURIComponent(item.slug) : "#"));
+              link.setAttribute("href", item.url || (item.slug ? "/" + locale + "/product/" + encodeURIComponent(item.slug) : "#"));
 
               var title = document.createElement("span");
               title.textContent = item.title || item.name || item.slug || "";
@@ -182,6 +360,7 @@
               dropdown.appendChild(link);
             }
           }
+          dropdown.removeAttribute("hidden");
           dropdown.classList.add("is-open");
           input.setAttribute("aria-expanded", "true");
         }
@@ -225,31 +404,43 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. Storefront: PDP Variant Selector, Add-to-Cart & Add-to-Wishlist
+     4. Storefront: PDP Variant Selector, Add-to-Cart, Cart Page & Wishlist
      ------------------------------------------------------------------------ */
 
   function initPdpInteractions() {
-    var variantButtons = document.querySelectorAll("[data-variant-btn]");
+    var variantButtons = document.querySelectorAll("[data-variant-btn], [data-size-option]");
     for (var i = 0; i < variantButtons.length; i += 1) {
       variantButtons[i].addEventListener("click", function (ev) {
         var btn = ev.currentTarget;
-        var scope = btn.closest("[data-pdp-root]") || document;
+        if (btn.disabled) return;
+        var scope = btn.closest("[data-pdp-root], .product-layout, main") || document;
         var groupName = btn.getAttribute("data-variant-group");
-        var siblings = groupName
-          ? scope.querySelectorAll('[data-variant-btn][data-variant-group="' + groupName + '"]')
-          : scope.querySelectorAll("[data-variant-btn]");
+        var isSizeOption = btn.hasAttribute("data-size-option");
+        var siblings = isSizeOption
+          ? scope.querySelectorAll("[data-size-option]")
+          : groupName
+            ? scope.querySelectorAll('[data-variant-btn][data-variant-group="' + groupName + '"]')
+            : scope.querySelectorAll("[data-variant-btn]");
 
         for (var j = 0; j < siblings.length; j += 1) {
-          siblings[j].classList.remove("is-active");
+          siblings[j].classList.remove("is-active", "active");
           siblings[j].setAttribute("aria-pressed", "false");
         }
-        btn.classList.add("is-active");
+        btn.classList.add("is-active", "active");
         btn.setAttribute("aria-pressed", "true");
 
         var variantId = btn.getAttribute("data-variant-id");
         var variantInput = scope.querySelector("[data-variant-input]") || scope.querySelector('input[name="variantId"]');
         if (variantInput && variantId) {
           variantInput.value = variantId;
+        }
+
+        if (variantId) {
+          var allAddBtns = document.querySelectorAll("[data-add-to-cart]");
+          for (var a = 0; a < allAddBtns.length; a += 1) {
+            allAddBtns[a].setAttribute("data-variant-id", variantId);
+            allAddBtns[a].disabled = false;
+          }
         }
 
         var priceAttr = btn.getAttribute("data-price");
@@ -294,7 +485,7 @@
     for (var c = 0; c < cartBtns.length; c += 1) {
       cartBtns[c].addEventListener("click", function (ev) {
         var btn = ev.currentTarget;
-        var scope = btn.closest("[data-pdp-root]") || document;
+        var scope = btn.closest("[data-pdp-root], .product-layout, main") || document;
         var variantInput = scope.querySelector("[data-variant-input]") || scope.querySelector('input[name="variantId"]');
         var qtyInput = scope.querySelector("[data-qty-input]") || scope.querySelector('input[name="quantity"]');
         var feedback = scope.querySelector("[data-pdp-feedback]") || scope.querySelector("[data-form-feedback]");
@@ -303,7 +494,7 @@
         var locale = getLocale(btn);
 
         if (!variantId) {
-          setFeedback(feedback, "warning", locale === "fr" ? "Veuillez choisir une variante." : "يرجى اختيار المقاس أو اللون أولاً.");
+          setFeedback(feedback, "warning", msg(locale, "يرجى اختيار المقاس أو اللون أولاً.", "Veuillez choisir une variante."));
           return;
         }
 
@@ -314,17 +505,12 @@
         })
           .then(function (res) {
             if (!res.ok) {
-              setFeedback(feedback, "error", res.error || "CART_ERROR");
+              setFeedback(feedback, "error", formatErrorMessage(res, locale, "تعذر إضافة القطعة إلى السلة.", "Impossible d'ajouter au panier."));
               return;
             }
-            var countNodes = document.querySelectorAll("[data-cart-count]");
             var totalQty = (res.data && (res.data.itemCount || res.data.totalQuantity)) || null;
-            if (totalQty !== null) {
-              for (var k = 0; k < countNodes.length; k += 1) {
-                countNodes[k].textContent = String(totalQty);
-              }
-            }
-            setFeedback(feedback, "success", locale === "fr" ? "Article ajouté au panier." : "تمت إضافة القطعة إلى السلة.");
+            updateCartBadges(totalQty);
+            setFeedback(feedback, "success", msg(locale, "تمت إضافة القطعة إلى السلة.", "Article ajouté au panier."));
           })
           .finally(function () {
             btn.disabled = false;
@@ -332,17 +518,20 @@
       });
     }
 
-    var wishlistBtns = document.querySelectorAll("[data-add-to-wishlist]");
+    // Wishlist Add / Toggle buttons (both PDP & product cards)
+    var wishlistBtns = document.querySelectorAll("[data-add-to-wishlist], [data-wishlist-toggle]");
     for (var w = 0; w < wishlistBtns.length; w += 1) {
       wishlistBtns[w].addEventListener("click", function (ev) {
+        ev.preventDefault();
         var btn = ev.currentTarget;
-        var scope = btn.closest("[data-pdp-root]") || document;
-        var variantInput = scope.querySelector("[data-variant-input]") || scope.querySelector('input[name="variantId"]');
-        var feedback = scope.querySelector("[data-pdp-feedback]") || scope.querySelector("[data-form-feedback]");
+        var scope = btn.closest("[data-pdp-root], .product-layout") || null;
+        var variantInput = scope && (scope.querySelector("[data-variant-input]") || scope.querySelector('input[name="variantId"]'));
+        var feedback = scope && (scope.querySelector("[data-pdp-feedback]") || scope.querySelector("[data-form-feedback]"));
         var productId = btn.getAttribute("data-product-id") || "";
         var variantId = btn.getAttribute("data-variant-id") || (variantInput ? variantInput.value : null);
         var locale = getLocale(btn);
 
+        if (!productId) return;
         btn.disabled = true;
         apiFetch("/api/wishlist/items", {
           method: "POST",
@@ -350,9 +539,11 @@
         })
           .then(function (res) {
             if (!res.ok) {
-              setFeedback(feedback, "error", res.error || "WISHLIST_ERROR");
+              setFeedback(feedback, "error", formatErrorMessage(res, locale, "تعذر الحفظ في المفضلة.", "Impossible d'ajouter aux favoris."));
               return;
             }
+            btn.classList.add("is-active");
+            btn.setAttribute("aria-pressed", "true");
             var countNodes = document.querySelectorAll("[data-wishlist-count]");
             var wlCount = res.data && res.data.wishlist && Array.isArray(res.data.wishlist.items)
               ? res.data.wishlist.items.length
@@ -362,7 +553,124 @@
                 countNodes[k].textContent = String(wlCount);
               }
             }
-            setFeedback(feedback, "success", locale === "fr" ? "Ajouté aux favoris." : "تم الحفظ في قائمة الأمنيات.");
+            setFeedback(feedback, "success", msg(locale, "تم الحفظ في قائمة الأمنيات.", "Ajouté aux favoris."));
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+  }
+
+  function initCartAndWishlistPages() {
+    // Cart qty decrement / increment
+    var qtyButtons = document.querySelectorAll("[data-cart-qty-dec], [data-cart-qty-inc]");
+    for (var i = 0; i < qtyButtons.length; i += 1) {
+      qtyButtons[i].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var itemId = btn.getAttribute("data-item-id");
+        if (!itemId) return;
+        var row = btn.closest("[data-cart-item-id]") || btn.closest("tr");
+        var qtyNode = row && row.querySelector("[data-cart-qty-val]");
+        var currentQty = qtyNode ? parseInt(qtyNode.textContent || "1", 10) : 1;
+        var delta = btn.hasAttribute("data-cart-qty-inc") ? 1 : -1;
+        var nextQty = currentQty + delta;
+        var locale = getLocale(btn);
+
+        btn.disabled = true;
+        var req =
+          nextQty <= 0
+            ? apiFetch("/api/cart/items/" + encodeURIComponent(itemId) + "?locale=" + encodeURIComponent(locale), { method: "DELETE" })
+            : apiFetch("/api/cart/items/" + encodeURIComponent(itemId), {
+                method: "PATCH",
+                body: { quantity: nextQty, locale: locale },
+              });
+
+        req
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر تحديث الكمية.", "Impossible de mettre à jour la quantité."));
+              return;
+            }
+            window.location.reload();
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // Cart remove item
+    var removeBtns = document.querySelectorAll("[data-cart-remove]");
+    for (var r = 0; r < removeBtns.length; r += 1) {
+      removeBtns[r].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var itemId = btn.getAttribute("data-item-id");
+        if (!itemId) return;
+        var locale = getLocale(btn);
+        btn.disabled = true;
+        apiFetch("/api/cart/items/" + encodeURIComponent(itemId) + "?locale=" + encodeURIComponent(locale), {
+          method: "DELETE",
+        })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر حذف القطعة.", "Impossible de retirer l'article."));
+              return;
+            }
+            window.location.reload();
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // Wishlist remove item
+    var wlRemoveBtns = document.querySelectorAll("[data-wishlist-remove]");
+    for (var wr = 0; wr < wlRemoveBtns.length; wr += 1) {
+      wlRemoveBtns[wr].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var itemId = btn.getAttribute("data-item-id");
+        if (!itemId) return;
+        var locale = getLocale(btn);
+        btn.disabled = true;
+        apiFetch("/api/wishlist/items/" + encodeURIComponent(itemId) + "?locale=" + encodeURIComponent(locale), {
+          method: "DELETE",
+        })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر الحذف من المفضلة.", "Impossible de retirer des favoris."));
+              return;
+            }
+            window.location.reload();
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // Wishlist move to cart
+    var wlMoveBtns = document.querySelectorAll("[data-wishlist-move-cart]");
+    for (var wm = 0; wm < wlMoveBtns.length; wm += 1) {
+      wlMoveBtns[wm].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var variantId = btn.getAttribute("data-variant-id") || btn.getAttribute("data-product-id");
+        if (!variantId) return;
+        var locale = getLocale(btn);
+        btn.disabled = true;
+        apiFetch("/api/cart/items", {
+          method: "POST",
+          body: { variantId: variantId, quantity: 1, locale: locale },
+        })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "يرجى فتح صفحة المنتج لاختيار المقاس.", "Veuillez ouvrir le produit pour choisir la taille."));
+              return;
+            }
+            var totalQty = (res.data && (res.data.itemCount || res.data.totalQuantity)) || null;
+            updateCartBadges(totalQty);
+            showToast("success", msg(locale, "تمت الإضافة إلى السلة.", "Ajouté au panier."));
           })
           .finally(function () {
             btn.disabled = false;
@@ -372,7 +680,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. Storefront: Interactive 360° Viewer ([data-viewer-360])
+     5. Storefront: Interactive 360° Viewer ([data-viewer-360])
      ------------------------------------------------------------------------ */
 
   function initViewer360() {
@@ -477,7 +785,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     5. Storefront: Checkout Wilaya -> Commune, Delivery Quote & COD Submit
+     6. Storefront: Checkout Wilaya -> Commune, Delivery Quote & COD Submit
      ------------------------------------------------------------------------ */
 
   function initCheckoutFlow() {
@@ -489,7 +797,10 @@
     var quoteContainer = document.querySelector("[data-delivery-quote]");
     var feeOutput = document.querySelector("[data-delivery-fee]");
     var totalOutput = document.querySelector("[data-order-total]");
-    var feedback = form.querySelector("[data-form-feedback]") || document.querySelector("[data-checkout-feedback]");
+    var feedback =
+      form.querySelector("[data-checkout-error]") ||
+      form.querySelector("[data-form-feedback]") ||
+      document.querySelector("[data-checkout-feedback]");
     var locale = getLocale(form);
 
     function populateCommunes(wilayaCode) {
@@ -497,7 +808,7 @@
       clearNode(communeSelect);
       var placeholder = document.createElement("option");
       placeholder.value = "";
-      placeholder.textContent = locale === "fr" ? "Sélectionner une commune..." : "اختر البلدية...";
+      placeholder.textContent = msg(locale, "اختر البلدية...", "Sélectionner une commune...");
       communeSelect.appendChild(placeholder);
 
       if (!wilayaCode) {
@@ -508,7 +819,10 @@
       communeSelect.disabled = true;
       var url = "/api/geo/communes?wilaya=" + encodeURIComponent(wilayaCode) + "&wilayaCode=" + encodeURIComponent(wilayaCode);
       apiFetch(url).then(function (res) {
-        if (!res.ok) return;
+        if (!res.ok) {
+          showToast("error", formatErrorMessage(res, locale, "تعذر تحميل البلديات.", "Impossible de charger les communes."));
+          return;
+        }
         var communes = (res.data && (res.data.communes || res.data.items)) || [];
         for (var i = 0; i < communes.length; i += 1) {
           var c = communes[i];
@@ -538,7 +852,7 @@
       apiFetch(url).then(function (res) {
         if (!res.ok || !res.data) {
           if (quoteContainer) {
-            setFeedback(quoteContainer, "warning", res.error || "DELIVERY_QUOTE_UNAVAILABLE");
+            setFeedback(quoteContainer, "warning", formatErrorMessage(res, locale, "تعذر حساب تكلفة التوصيل.", "Tarif de livraison indisponible."));
           }
           return;
         }
@@ -608,13 +922,13 @@
       })
         .then(function (res) {
           if (!res.ok) {
-            setFeedback(feedback, "error", res.error || "CHECKOUT_ERROR");
+            setFeedback(feedback, "error", formatErrorMessage(res, locale, "تعذر إتمام الطلب. يرجى التحقق من البيانات.", "Impossible de valider la commande."));
             return;
           }
           setFeedback(
             feedback,
             "success",
-            locale === "fr" ? "Commande confirmée avec succès." : "تم تأكيد طلبك بنجاح."
+            msg(locale, "تم تأكيد طلبك بنجاح.", "Commande confirmée avec succès.")
           );
           var nextUrl = res.data && (res.data.confirmationUrl || res.data.redirectUrl);
           if (typeof nextUrl === "string" && nextUrl.charAt(0) === "/" && nextUrl.indexOf("//") !== 0 && nextUrl.indexOf("/\\") !== 0) {
@@ -628,7 +942,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     6. Storefront & Staff: Auth Forms ([data-auth-form])
+     7. Storefront & Staff: Auth Forms ([data-auth-form]) & Customer Logout
      ------------------------------------------------------------------------ */
 
   function initAuthForms() {
@@ -644,11 +958,12 @@
       (function (form) {
         form.addEventListener("submit", function (ev) {
           ev.preventDefault();
+          if (form.getAttribute("aria-disabled") === "true") return;
           var endpoint = form.getAttribute("data-auth-endpoint") || form.getAttribute("action") || "/api/customer/auth/login";
           if (allowedEndpoints.indexOf(endpoint) === -1 && endpoint.indexOf("/api/") !== 0) {
             return;
           }
-          var feedback = form.querySelector("[data-form-feedback]");
+          var feedback = form.querySelector("[data-auth-error], [data-form-feedback]");
           var submitBtn = form.querySelector('[type="submit"]');
           var payload = formToJson(form);
           var locale = getLocale(form);
@@ -658,7 +973,7 @@
           apiFetch(endpoint, { method: "POST", body: payload })
             .then(function (res) {
               if (!res.ok) {
-                setFeedback(feedback, "error", res.error || "AUTH_FAILED");
+                setFeedback(feedback, "error", formatErrorMessage(res, locale, "تعذر المصادقة. يرجى التحقق من البيانات.", "Échec de l'authentification."));
                 return;
               }
               if (res.data && res.data.csrfToken) {
@@ -667,10 +982,9 @@
               setFeedback(
                 feedback,
                 "success",
-                (res.data && res.data.message) ||
-                  (locale === "fr" ? "Opération réussie." : "تمت العملية بنجاح.")
+                (res.data && res.data.message) || msg(locale, "تمت العملية بنجاح.", "Opération réussie.")
               );
-              var redirect = (res.data && res.data.redirectUrl) || form.getAttribute("data-redirect");
+              var redirect = (res.data && res.data.redirectUrl) || form.getAttribute("data-redirect") || "/" + locale + "/account";
               if (typeof redirect === "string" && redirect.charAt(0) === "/" && redirect.indexOf("//") !== 0 && redirect.indexOf("/\\") !== 0) {
                 window.location.assign(redirect);
               }
@@ -681,32 +995,111 @@
         });
       })(forms[i]);
     }
+
+    var customerLogoutBtns = document.querySelectorAll("[data-customer-logout]");
+    for (var c = 0; c < customerLogoutBtns.length; c += 1) {
+      customerLogoutBtns[c].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var locale = getLocale(btn);
+        btn.disabled = true;
+        apiFetch("/api/customer/auth/logout", { method: "POST", body: {} }).finally(function () {
+          window.location.assign("/" + locale);
+        });
+      });
+    }
   }
 
   /* ------------------------------------------------------------------------
-     7. Admin: Multi-Image Drag-and-Drop Uploader ([data-media-dropzone])
+     8. Admin: Client-Side Canvas Image Compressor & Multi-Image Dropzone
      ------------------------------------------------------------------------ */
+
+  function compressImageToDataUrl(file, maxDim, quality) {
+    var limit = maxDim || 1200;
+    var q = typeof quality === "number" ? quality : 0.82;
+
+    return new Promise(function (resolve, reject) {
+      var objectUrl = URL.createObjectURL(file);
+      var img = new Image();
+
+      img.onload = function () {
+        try {
+          var width = img.naturalWidth || img.width || 1;
+          var height = img.naturalHeight || img.height || 1;
+          if (width > limit || height > limit) {
+            if (width >= height) {
+              height = Math.max(1, Math.round((height * limit) / width));
+              width = limit;
+            } else {
+              width = Math.max(1, Math.round((width * limit) / height));
+              height = limit;
+            }
+          }
+          var canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          var ctx = canvas.getContext("2d");
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error("CANVAS_UNAVAILABLE"));
+            return;
+          }
+          ctx.fillStyle = "#FFFCF8";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          var dataUrl = canvas.toDataURL("image/jpeg", q);
+          URL.revokeObjectURL(objectUrl);
+          resolve(dataUrl);
+        } catch (err) {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        }
+      };
+
+      img.onerror = function () {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error("IMAGE_DECODE_FAILED"));
+      };
+
+      img.src = objectUrl;
+    });
+  }
 
   function initMediaDropzones() {
     var zones = document.querySelectorAll("[data-media-dropzone]");
     for (var i = 0; i < zones.length; i += 1) {
       (function (zone) {
+        var mediaKind = zone.getAttribute("data-media-kind") || "image";
+        if (mediaKind === "3d_glb") return;
+
+        var form = zone.closest("form");
         var scope = zone.parentElement || document;
-        var input = zone.querySelector("[data-media-input]") || zone.querySelector('input[type="file"]');
-        var preview = scope.querySelector("[data-media-preview]");
-        var slot360 = scope.querySelector("[data-media-360-slot]");
+        var input =
+          zone.querySelector("[data-media-file-input]") ||
+          zone.querySelector("[data-media-input]") ||
+          zone.querySelector('input[type="file"]');
+        var preview =
+          zone.querySelector("[data-media-preview-list]") ||
+          scope.querySelector("[data-media-preview-list]") ||
+          scope.querySelector("[data-media-preview]");
         var manifestInput = scope.querySelector("[data-media-manifest]");
         var locale = getLocale(zone);
 
         var mediaItems = [];
         var coverIndex = 0;
-        var model360Name = "";
+
+        if (form) {
+          form.__atelierGetMediaQueue = function () {
+            return {
+              items: mediaItems.slice(),
+              coverIndex: coverIndex,
+            };
+          };
+        }
 
         function syncManifest() {
           if (!manifestInput) return;
           var summary = {
             coverIndex: coverIndex,
-            model360: model360Name || null,
             files: mediaItems.map(function (item, idx) {
               return { name: item.file.name, size: item.file.size, isCover: idx === coverIndex };
             }),
@@ -719,39 +1112,52 @@
             clearNode(preview);
             for (var idx = 0; idx < mediaItems.length; idx += 1) {
               (function (entry, index) {
-                var tile = document.createElement("div");
-                tile.className = "afa-media-tile" + (index === coverIndex ? " is-cover" : "");
+                var isCover = index === coverIndex;
+                var card = document.createElement("div");
+                card.className = "aw-media-thumb-card" + (isCover ? " is-cover" : "");
 
                 var img = document.createElement("img");
+                img.className = "aw-media-thumb-img";
                 img.setAttribute("src", entry.url);
                 img.setAttribute("alt", entry.file.name);
-                tile.appendChild(img);
+                card.appendChild(img);
 
-                if (index === coverIndex) {
+                if (isCover) {
                   var badge = document.createElement("span");
-                  badge.className = "afa-media-cover-badge";
-                  badge.textContent = locale === "fr" ? "Couverture" : "الغلاف الرئيسي";
-                  tile.appendChild(badge);
+                  badge.className = "aw-media-thumb-badge";
+                  badge.textContent = msg(locale, "الغلاف الرئيسي", "Couverture");
+                  card.appendChild(badge);
                 }
 
+                var meta = document.createElement("div");
+                meta.className = "aw-media-thumb-meta";
+                var kb = Math.max(1, Math.round((entry.file.size || 0) / 1024));
+                meta.textContent = entry.file.name + " (" + kb + " KB)";
+                card.appendChild(meta);
+
                 var actions = document.createElement("div");
-                actions.className = "afa-media-actions";
+                actions.className = "aw-media-thumb-actions";
 
                 var coverBtn = document.createElement("button");
                 coverBtn.type = "button";
-                coverBtn.className = "afa-btn afa-btn-ghost";
+                coverBtn.className = "aw-media-thumb-btn" + (isCover ? " is-active" : "");
                 coverBtn.setAttribute("data-media-set-cover", String(index));
-                coverBtn.textContent = locale === "fr" ? "Définir couverture" : "تعيين كغلاف";
-                coverBtn.addEventListener("click", function () {
+                coverBtn.setAttribute("aria-pressed", isCover ? "true" : "false");
+                coverBtn.textContent = isCover
+                  ? msg(locale, "الغلاف", "Principale")
+                  : msg(locale, "تعيين كغلاف", "Couverture");
+                coverBtn.addEventListener("click", function (ev) {
+                  ev.stopPropagation();
                   coverIndex = index;
                   renderPreview();
                 });
 
                 var removeBtn = document.createElement("button");
                 removeBtn.type = "button";
-                removeBtn.className = "afa-btn afa-btn-ghost";
-                removeBtn.textContent = locale === "fr" ? "Retirer" : "حذف";
-                removeBtn.addEventListener("click", function () {
+                removeBtn.className = "aw-media-thumb-btn aw-media-thumb-btn--danger";
+                removeBtn.textContent = msg(locale, "حذف", "Retirer");
+                removeBtn.addEventListener("click", function (ev) {
+                  ev.stopPropagation();
                   URL.revokeObjectURL(entry.url);
                   mediaItems.splice(index, 1);
                   if (coverIndex >= mediaItems.length) coverIndex = 0;
@@ -760,43 +1166,24 @@
 
                 actions.appendChild(coverBtn);
                 actions.appendChild(removeBtn);
-                tile.appendChild(actions);
-                preview.appendChild(tile);
+                card.appendChild(actions);
+                preview.appendChild(card);
               })(mediaItems[idx], idx);
             }
           }
-
-          if (slot360) {
-            clearNode(slot360);
-            var label = document.createElement("span");
-            label.textContent = model360Name
-              ? (locale === "fr" ? "Fichier 360° / .GLB chargé : " : "ملف 360° / .GLB جاهز: ") + model360Name
-              : (locale === "fr" ? "Emplacement 360° / .GLB — aucun modèle chargé" : "خانة العرض 360° / .GLB — لم يتم رفع ملف بعد");
-            slot360.appendChild(label);
-          }
-
           syncManifest();
         }
 
         function handleFiles(fileList) {
-          if (!fileList) return;
+          if (!fileList || !fileList.length) return;
           for (var f = 0; f < fileList.length; f += 1) {
             var file = fileList[f];
-            var lower = file.name.toLowerCase();
-            if (lower.endsWith(".glb") || lower.endsWith(".gltf")) {
-              model360Name = file.name;
-            } else if (file.type && file.type.indexOf("image/") === 0) {
+            if (file && file.type && file.type.indexOf("image/") === 0) {
               mediaItems.push({ file: file, url: URL.createObjectURL(file) });
             }
           }
           renderPreview();
         }
-
-        zone.addEventListener("click", function (ev) {
-          if (input && ev.target !== input) {
-            input.click();
-          }
-        });
 
         zone.addEventListener("dragover", function (ev) {
           ev.preventDefault();
@@ -818,6 +1205,7 @@
         if (input) {
           input.addEventListener("change", function () {
             handleFiles(input.files);
+            input.value = "";
           });
         }
 
@@ -827,38 +1215,361 @@
   }
 
   /* ------------------------------------------------------------------------
-     8. Admin: Generic Async Form Handler ([data-admin-form])
+     9. Admin: Login, Logout, Product Create + Direct Image Upload, & Actions
      ------------------------------------------------------------------------ */
 
+  function ensureAdminFeedback(form) {
+    var fb =
+      form.querySelector("[data-form-feedback]") ||
+      (form.parentElement && form.parentElement.querySelector("[data-login-feedback]"));
+    if (!fb) {
+      fb = document.createElement("div");
+      fb.setAttribute("data-form-feedback", "");
+      fb.className = "aw-form-feedback";
+      fb.style.marginTop = "12px";
+      form.appendChild(fb);
+    }
+    return fb;
+  }
+
+  function slugifyAscii(str) {
+    var base = String(str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48);
+    var suffix = Math.random().toString(36).slice(2, 6);
+    return (base || "product") + "-" + suffix;
+  }
+
   function initAdminForms() {
-    var forms = document.querySelectorAll("[data-admin-form]");
+    // A. Admin Login Form ([data-admin-login-form])
+    var loginForms = document.querySelectorAll("[data-admin-login-form]");
+    for (var l = 0; l < loginForms.length; l += 1) {
+      (function (form) {
+        form.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var endpoint = form.getAttribute("action") || "/api/auth/login";
+          var feedback = ensureAdminFeedback(form);
+          var submitBtn = form.querySelector('[type="submit"]');
+          var payload = formToJson(form);
+          var locale = getLocale(form);
+          if (submitBtn) submitBtn.disabled = true;
+          apiFetch(endpoint, { method: "POST", body: payload })
+            .then(function (res) {
+              if (!res.ok) {
+                setFeedback(feedback, "error", formatErrorMessage(res, locale, "بيانات الدخول غير صحيحة.", "Identifiants invalides."));
+                return;
+              }
+              if (res.data && res.data.csrfToken) {
+                updateCsrfMeta(res.data.csrfToken);
+              }
+              var target = form.getAttribute("data-redirect") || "/admin/dashboard?locale=" + locale;
+              window.location.assign(target);
+            })
+            .finally(function () {
+              if (submitBtn) submitBtn.disabled = false;
+            });
+        });
+      })(loginForms[l]);
+    }
+
+    // B. Admin Logout Buttons ([data-admin-logout])
+    var logoutBtns = document.querySelectorAll("[data-admin-logout]");
+    for (var b = 0; b < logoutBtns.length; b += 1) {
+      (function (btn) {
+        btn.addEventListener("click", function () {
+          var endpoint = btn.getAttribute("data-endpoint") || "/api/auth/logout";
+          var locale = getLocale(btn);
+          btn.disabled = true;
+          apiFetch(endpoint, { method: "POST", body: {} }).finally(function () {
+            window.location.assign("/admin/login?locale=" + locale);
+          });
+        });
+      })(logoutBtns[b]);
+    }
+
+    // C. Admin Product Create Form ([data-product-form]) + Sequential Direct Image Upload
+    var productForms = document.querySelectorAll("[data-product-form]");
+    for (var p = 0; p < productForms.length; p += 1) {
+      (function (form) {
+        var catSelect = form.querySelector("[data-category-selector]");
+        var sizesGroup = form.querySelector("[data-abaya-sizes-group]");
+        var hijabNotice = form.querySelector("[data-hijab-size-notice]");
+
+        function syncCategorySizes() {
+          if (!catSelect || !sizesGroup) return;
+          var isHijab = catSelect.value === "hijabs";
+          var boxes = sizesGroup.querySelectorAll('input[type="checkbox"]');
+          for (var c = 0; c < boxes.length; c += 1) {
+            boxes[c].disabled = isHijab;
+            if (isHijab) boxes[c].checked = false;
+          }
+          if (hijabNotice) hijabNotice.hidden = !isHijab;
+        }
+
+        if (catSelect) {
+          catSelect.addEventListener("change", syncCategorySizes);
+          syncCategorySizes();
+        }
+
+        form.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var endpoint = form.getAttribute("action") || "/api/admin/products";
+          var feedback = ensureAdminFeedback(form);
+          var submitBtn = form.querySelector('[type="submit"]');
+          var locale = getLocale(form);
+
+          var categorySlug = (form.querySelector('[name="categorySlug"]') || {}).value || "abayas";
+          var priceDzd = parseInt((form.querySelector('[name="priceDzd"]') || {}).value || "0", 10);
+          var statusVal = ((form.querySelector('[name="status"]') || {}).value || "PUBLISHED").toUpperCase();
+          var status = statusVal === "DRAFT" ? "DRAFT" : "PUBLISHED";
+          var initialStockRaw = parseInt((form.querySelector('[name="initialStock"]') || {}).value || "10", 10);
+          var initialStock = Number.isFinite(initialStockRaw) && initialStockRaw >= 0 ? initialStockRaw : 10;
+          var colorNameAr = ((form.querySelector('[name="colorNameAr"]') || {}).value || "").trim() || "عنابي";
+          var colorNameFr = ((form.querySelector('[name="colorNameFr"]') || {}).value || "").trim() || "Bordeaux";
+          var nameAr = ((form.querySelector('[name="nameAr"]') || {}).value || "").trim();
+          var nameFr = ((form.querySelector('[name="nameFr"]') || {}).value || "").trim();
+          var descriptionAr = ((form.querySelector('[name="descriptionAr"]') || {}).value || "").trim();
+          var descriptionFr = ((form.querySelector('[name="descriptionFr"]') || {}).value || "").trim();
+
+          if (!nameAr || !nameFr || !Number.isFinite(priceDzd) || priceDzd <= 0) {
+            setFeedback(
+              feedback,
+              "error",
+              msg(
+                locale,
+                "يرجى ملء الاسم بالعربية والفرنسية وسعر صحيح بالدينار الجزائري.",
+                "Veuillez remplir le nom (AR/FR) et un prix valide en DZD."
+              )
+            );
+            return;
+          }
+
+          var basePriceCentimes = Math.round(priceDzd * 100);
+          var slug = slugifyAscii(nameFr);
+          var colorCode = slugifyAscii(colorNameFr).split("-")[0] || "wine";
+          var skuPrefix = ("AFAF-" + (categorySlug === "hijabs" ? "HIJ-" : "ABY-") + slug.slice(0, 12))
+            .toUpperCase()
+            .replace(/[^A-Z0-9-]/g, "");
+          var variants = [];
+
+          if (categorySlug === "abayas") {
+            var checked = form.querySelectorAll('[data-abaya-sizes-group] input[type="checkbox"]:checked');
+            var sizes = [];
+            for (var s = 0; s < checked.length; s += 1) {
+              var n = parseInt(checked[s].value, 10);
+              if (Number.isInteger(n) && n >= 40 && n <= 52 && n % 2 === 0) {
+                sizes.push(n);
+              }
+            }
+            if (sizes.length === 0) sizes = [42, 44, 46];
+            for (var j = 0; j < sizes.length; j += 1) {
+              variants.push({
+                sku: skuPrefix + "-" + sizes[j],
+                colorCode: colorCode,
+                colorHex: "#64283E",
+                colorNameAr: colorNameAr,
+                colorNameFr: colorNameFr,
+                abayaSize: sizes[j],
+                attributes: {},
+                onHand: initialStock,
+                reserved: 0,
+                isActive: true,
+              });
+            }
+          } else {
+            variants.push({
+              sku: skuPrefix + "-UNI",
+              colorCode: colorCode,
+              colorHex: "#64283E",
+              colorNameAr: colorNameAr,
+              colorNameFr: colorNameFr,
+              abayaSize: null,
+              attributes: { fabricAr: "شيفون", fabricFr: "Mousseline" },
+              onHand: initialStock,
+              reserved: 0,
+              isActive: true,
+            });
+          }
+
+          var payload = {
+            categorySlug: categorySlug,
+            slug: slug,
+            status: status,
+            initialStock: initialStock,
+            colorNameAr: colorNameAr,
+            colorNameFr: colorNameFr,
+            basePriceCentimes: basePriceCentimes,
+            translations: {
+              ar: { name: nameAr, shortDescription: descriptionAr.slice(0, 160), description: descriptionAr },
+              fr: { name: nameFr, shortDescription: descriptionFr.slice(0, 160), description: descriptionFr },
+            },
+            variants: variants,
+          };
+
+          var mediaQueue = typeof form.__atelierGetMediaQueue === "function" ? form.__atelierGetMediaQueue() : { items: [], coverIndex: 0 };
+          var queuedImages = mediaQueue.items || [];
+          var coverIdx = mediaQueue.coverIndex || 0;
+          var primaryToggle = form.querySelector("[data-primary-cover-toggle]");
+          var allowCover = primaryToggle ? Boolean(primaryToggle.checked) : true;
+
+          if (submitBtn) submitBtn.disabled = true;
+          setFeedback(feedback, "info", msg(locale, "جاري حفظ بيانات المنتج...", "Enregistrement du produit en cours..."));
+
+          apiFetch(endpoint, { method: "POST", body: payload })
+            .then(function (res) {
+              if (!res.ok) {
+                setFeedback(feedback, "error", formatErrorMessage(res, locale, "تعذر إنشاء المنتج.", "Échec de la création du produit."));
+                return;
+              }
+              var createdId = (res.data && (res.data.id || (res.data.product && res.data.product.id))) || "";
+              if (!createdId || queuedImages.length === 0) {
+                setFeedback(
+                  feedback,
+                  "success",
+                  msg(locale, "تم حفظ المنتج ونشره في المتجر بنجاح.", "Produit enregistré et publié avec succès.")
+                );
+                setTimeout(function () {
+                  window.location.reload();
+                }, 700);
+                return;
+              }
+
+              // Sequentially compress & upload each queued image
+              var uploadChain = Promise.resolve();
+              var failedUploads = 0;
+
+              queuedImages.forEach(function (entry, idx) {
+                uploadChain = uploadChain.then(function () {
+                  setFeedback(
+                    feedback,
+                    "info",
+                    msg(
+                      locale,
+                      "جاري رفع الصور (" + (idx + 1) + " / " + queuedImages.length + ")...",
+                      "Envoi des images (" + (idx + 1) + " / " + queuedImages.length + ")..."
+                    )
+                  );
+                  return compressImageToDataUrl(entry.file, 1200, 0.82)
+                    .then(function (imageDataUrl) {
+                      var isPrimaryCover = allowCover && idx === coverIdx;
+                      return apiFetch("/api/admin/products/" + encodeURIComponent(createdId) + "/media", {
+                        method: "POST",
+                        body: {
+                          mediaType: "IMAGE",
+                          imageDataUrl: imageDataUrl,
+                          isPrimary: isPrimaryCover,
+                          isPrimaryCover: isPrimaryCover,
+                          altAr: nameAr,
+                          altFr: nameFr,
+                          sortOrder: idx,
+                        },
+                      });
+                    })
+                    .then(function (mediaRes) {
+                      if (!mediaRes || !mediaRes.ok) {
+                        failedUploads += 1;
+                      }
+                    })
+                    .catch(function () {
+                      failedUploads += 1;
+                    });
+                });
+              });
+
+              return uploadChain.then(function () {
+                if (failedUploads > 0) {
+                  setFeedback(
+                    feedback,
+                    "warning",
+                    msg(
+                      locale,
+                      "تم حفظ المنتج، لكن تعذر رفع " + failedUploads + " صورة. يمكنك إعادة المحاولة لاحقاً.",
+                      "Produit enregistré, mais " + failedUploads + " image(s) n'ont pas pu être envoyées."
+                    )
+                  );
+                  setTimeout(function () {
+                    window.location.reload();
+                  }, 1600);
+                } else {
+                  setFeedback(
+                    feedback,
+                    "success",
+                    msg(locale, "تم حفظ المنتج ورفع جميع الصور بنجاح.", "Produit et images enregistrés avec succès.")
+                  );
+                  setTimeout(function () {
+                    window.location.reload();
+                  }, 700);
+                }
+              });
+            })
+            .finally(function () {
+              if (submitBtn) submitBtn.disabled = false;
+            });
+        });
+      })(productForms[p]);
+    }
+
+    // D. All Other Admin Async Forms (Inventory, CMS Draft, Staff Roles/Create, Settings)
+    var forms = document.querySelectorAll(
+      "[data-admin-form], [data-inventory-adjust-form], [data-cms-draft-form], [data-staff-roles-form], [data-staff-create-form], [data-setting-form]"
+    );
     for (var i = 0; i < forms.length; i += 1) {
       (function (form) {
         form.addEventListener("submit", function (ev) {
           ev.preventDefault();
-          var endpoint = form.getAttribute("action");
+          var endpoint = form.getAttribute("data-endpoint") || form.getAttribute("action");
           if (!endpoint) return;
-          var method = (form.getAttribute("data-method") || form.getAttribute("method") || "POST").toUpperCase();
-          var feedback = form.querySelector("[data-form-feedback]");
+          var defaultMethod = form.hasAttribute("data-setting-form")
+            ? "PUT"
+            : form.hasAttribute("data-staff-roles-form")
+              ? "PATCH"
+              : "POST";
+          var method = (form.getAttribute("data-method") || form.getAttribute("method") || defaultMethod).toUpperCase();
+          var feedback = ensureAdminFeedback(form);
           var submitBtn = form.querySelector('[type="submit"]');
           var payload = formToJson(form);
           var locale = getLocale(form);
+
+          // Settings form parses JSON string into { value: ... }
+          if (form.hasAttribute("data-setting-form")) {
+            var rawJson = typeof payload.valueJson === "string" ? payload.valueJson.trim() : "{}";
+            try {
+              payload = { value: JSON.parse(rawJson) };
+            } catch (_err) {
+              setFeedback(
+                feedback,
+                "error",
+                msg(locale, "صيغة JSON غير صالحة. يرجى التحقق من الأقواس والفواصل.", "JSON invalide. Vérifiez la syntaxe.")
+              );
+              return;
+            }
+          }
+
+          // Inventory adjust converts delta to integer
+          if (form.hasAttribute("data-inventory-adjust-form") && payload.delta !== undefined) {
+            payload.delta = parseInt(payload.delta, 10);
+          }
 
           if (submitBtn) submitBtn.disabled = true;
           apiFetch(endpoint, { method: method, body: payload })
             .then(function (res) {
               if (!res.ok) {
-                setFeedback(feedback, "error", res.error || "ADMIN_SAVE_FAILED");
+                setFeedback(feedback, "error", formatErrorMessage(res, locale, "تعذر حفظ التغييرات.", "Échec de l'enregistrement."));
                 return;
               }
               setFeedback(
                 feedback,
                 "success",
-                (res.data && res.data.message) ||
-                  (locale === "fr" ? "Modifications enregistrées." : "تم حفظ التغييرات بنجاح.")
+                (res.data && res.data.message) || msg(locale, "تم حفظ التغييرات بنجاح.", "Modifications enregistrées.")
               );
-              if (form.getAttribute("data-reload") === "true") {
-                window.location.reload();
+              if (form.getAttribute("data-reload") !== "false") {
+                setTimeout(function () {
+                  window.location.reload();
+                }, 600);
               }
             })
             .finally(function () {
@@ -869,8 +1580,296 @@
     }
   }
 
+  function initAdminActionsAndFilters() {
+    var locale = getLocale();
+
+    // 1. Orders Confirm / Cancel Buttons
+    var orderBtns = document.querySelectorAll("[data-order-action]");
+    for (var i = 0; i < orderBtns.length; i += 1) {
+      orderBtns[i].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var action = btn.getAttribute("data-order-action");
+        var endpoint = btn.getAttribute("data-endpoint");
+        if (!endpoint) return;
+
+        var body = {};
+        if (action === "confirm") {
+          body = { channel: "PHONE", notes: "Confirmed via admin panel" };
+        } else if (action === "cancel") {
+          var reason = window.prompt(
+            msg(locale, "أدخل سبب إلغاء الطلب:", "Motif d'annulation de la commande :"),
+            msg(locale, "إلغاء بطلب من العميل", "Annulé à la demande du client")
+          );
+          if (reason === null) return;
+          body = { reason: reason.trim() || "ADMIN_CANCELLED" };
+        }
+
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "POST", body: body })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر تنفيذ الإجراء على الطلب.", "Action sur la commande échouée."));
+              return;
+            }
+            showToast(
+              "success",
+              action === "confirm"
+                ? msg(locale, "تم تأكيد طلب COD بنجاح.", "Commande COD confirmée.")
+                : msg(locale, "تم إلغاء الطلب بنجاح.", "Commande annulée.")
+            );
+            setTimeout(function () {
+              window.location.reload();
+            }, 600);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // 2. Orders Table Live Search & Status Filter
+    var filterWraps = document.querySelectorAll("[data-table-filters]");
+    for (var f = 0; f < filterWraps.length; f += 1) {
+      (function (wrap) {
+        var card = wrap.closest(".aw-card") || document;
+        var table = card.querySelector("[data-filterable-table]");
+        var searchInput = wrap.querySelector("[data-filter-search]");
+        var statusSelect = wrap.querySelector("[data-filter-status]");
+        if (!table) return;
+
+        function applyFilters() {
+          var q = searchInput ? searchInput.value.trim().toLowerCase() : "";
+          var st = statusSelect ? statusSelect.value.trim().toUpperCase() : "";
+          var rows = table.querySelectorAll("tbody tr[data-order-row]");
+          for (var r = 0; r < rows.length; r += 1) {
+            var row = rows[r];
+            var rowStatus = (row.getAttribute("data-status") || "").toUpperCase();
+            var text = (row.textContent || "").toLowerCase();
+            var matchQ = !q || text.indexOf(q) !== -1;
+            var matchS = !st || rowStatus === st;
+            row.hidden = !(matchQ && matchS);
+          }
+        }
+
+        if (searchInput) searchInput.addEventListener("input", applyFilters);
+        if (statusSelect) statusSelect.addEventListener("change", applyFilters);
+      })(filterWraps[f]);
+    }
+
+    // 3. Review Moderation Buttons (APPROVED / REJECTED / HIDDEN)
+    var revBtns = document.querySelectorAll("[data-review-moderate]");
+    for (var rv = 0; rv < revBtns.length; rv += 1) {
+      revBtns[rv].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var status = btn.getAttribute("data-review-moderate");
+        var endpoint = btn.getAttribute("data-endpoint");
+        if (!endpoint || !status) return;
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "POST", body: { status: status } })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر تحديث حالة التقييم.", "Échec de modération de l'avis."));
+              return;
+            }
+            showToast("success", msg(locale, "تم تحديث حالة التقييم.", "Statut de l'avis mis à jour."));
+            setTimeout(function () {
+              window.location.reload();
+            }, 500);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // 4. Shipment Tracking & COD Collection Buttons
+    var shipEventBtns = document.querySelectorAll("[data-shipment-event]");
+    for (var se = 0; se < shipEventBtns.length; se += 1) {
+      shipEventBtns[se].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var endpoint = btn.getAttribute("data-endpoint");
+        if (!endpoint) return;
+        var status = window.prompt(
+          msg(locale, "أدخل حالة الشحنة الجديدة (مثل IN_TRANSIT أو OUT_FOR_DELIVERY أو DELIVERED):", "Nouveau statut colis (ex: IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED) :"),
+          "IN_TRANSIT"
+        );
+        if (!status) return;
+        var reason = window.prompt(msg(locale, "ملاحظة التحديث:", "Note de suivi :"), "Manual update");
+        if (reason === null) return;
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "POST", body: { status: status.trim().toUpperCase(), reason: reason.trim() || "Manual update" } })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر تحديث الشحنة.", "Échec de mise à jour du colis."));
+              return;
+            }
+            showToast("success", msg(locale, "تم تحديث حالة الشحنة.", "Suivi mis à jour."));
+            setTimeout(function () {
+              window.location.reload();
+            }, 600);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    var shipCodBtns = document.querySelectorAll("[data-shipment-cod]");
+    for (var sc = 0; sc < shipCodBtns.length; sc += 1) {
+      shipCodBtns[sc].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var endpoint = btn.getAttribute("data-endpoint");
+        if (!endpoint) return;
+        var codStatus = window.prompt(
+          msg(locale, "حالة تحصيل COD (COLLECTED_BY_COURIER أو REMITTED_TO_MERCHANT):", "Statut collecte COD (COLLECTED_BY_COURIER ou REMITTED_TO_MERCHANT) :"),
+          "COLLECTED_BY_COURIER"
+        );
+        if (!codStatus) return;
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "POST", body: { codCollectionStatus: codStatus.trim().toUpperCase(), reason: "Admin COD update" } })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر تحديث تحصيل COD.", "Échec de mise à jour COD."));
+              return;
+            }
+            showToast("success", msg(locale, "تم تحديث تحصيل COD.", "Collecte COD mise à jour."));
+            setTimeout(function () {
+              window.location.reload();
+            }, 600);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // 5. Payment Verify & Reconcile Buttons
+    var payBtns = document.querySelectorAll("[data-payment-verify], [data-payment-reconcile]");
+    for (var py = 0; py < payBtns.length; py += 1) {
+      payBtns[py].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var endpoint = btn.getAttribute("data-endpoint");
+        if (!endpoint) return;
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "POST", body: {} })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر تنفيذ العملية المالية.", "Opération de paiement échouée."));
+              return;
+            }
+            showToast("success", msg(locale, "تم التحقق والتسوية بنجاح.", "Vérification / rapprochement effectué."));
+            setTimeout(function () {
+              window.location.reload();
+            }, 600);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // 6. CMS Publish & Restore Buttons
+    var cmsPubBtns = document.querySelectorAll("[data-cms-publish]");
+    for (var cp = 0; cp < cmsPubBtns.length; cp += 1) {
+      cmsPubBtns[cp].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var endpoint = btn.getAttribute("data-endpoint");
+        var requiresLegal = btn.getAttribute("data-requires-legal") === "true";
+        if (!endpoint) return;
+        var legalApproved = false;
+        if (requiresLegal) {
+          legalApproved = window.confirm(
+            msg(locale, "هل تؤكد توفر الموافقة القانونية لنشر هذه الصفحة؟", "Confirmez-vous la validation juridique pour publier cette page ?")
+          );
+          if (!legalApproved) return;
+        }
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "POST", body: { legalApproved: legalApproved } })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر نشر الصفحة.", "Échec de publication CMS."));
+              return;
+            }
+            showToast("success", msg(locale, "تم نشر الصفحة بنجاح.", "Page publiée avec succès."));
+            setTimeout(function () {
+              window.location.reload();
+            }, 600);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    var cmsResBtns = document.querySelectorAll("[data-cms-restore]");
+    for (var cr = 0; cr < cmsResBtns.length; cr += 1) {
+      cmsResBtns[cr].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var endpoint = btn.getAttribute("data-endpoint");
+        var version = parseInt(btn.getAttribute("data-version") || "1", 10);
+        if (!endpoint) return;
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "POST", body: { version: version } })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر استعادة النسخة.", "Échec de restauration."));
+              return;
+            }
+            showToast("success", msg(locale, "تمت استعادة النسخة بنجاح.", "Version restaurée."));
+            setTimeout(function () {
+              window.location.reload();
+            }, 600);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // 7. Staff Active Toggle Buttons
+    var staffToggleBtns = document.querySelectorAll("[data-staff-toggle-active]");
+    for (var st = 0; st < staffToggleBtns.length; st += 1) {
+      staffToggleBtns[st].addEventListener("click", function (ev) {
+        var btn = ev.currentTarget;
+        var endpoint = btn.getAttribute("data-endpoint");
+        var nextActive = btn.getAttribute("data-next-active") === "true";
+        if (!endpoint) return;
+        btn.disabled = true;
+        apiFetch(endpoint, { method: "PATCH", body: { isActive: nextActive } })
+          .then(function (res) {
+            if (!res.ok) {
+              showToast("error", formatErrorMessage(res, locale, "تعذر تغيير حالة الحساب.", "Impossible de modifier le statut du compte."));
+              return;
+            }
+            showToast("success", msg(locale, "تم تحديث حالة عضو الفريق.", "Statut du membre mis à jour."));
+            setTimeout(function () {
+              window.location.reload();
+            }, 600);
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    }
+
+    // 8. Product Editor Quick Scroll
+    var prodEditBtns = document.querySelectorAll("[data-open-product-editor]");
+    for (var pe = 0; pe < prodEditBtns.length; pe += 1) {
+      prodEditBtns[pe].addEventListener("click", function () {
+        var panel = document.getElementById("product-editor-panel");
+        if (panel && typeof panel.scrollIntoView === "function") {
+          panel.scrollIntoView({ behavior: "smooth", block: "start" });
+          var firstInput = panel.querySelector("input, select");
+          if (firstInput && typeof firstInput.focus === "function") {
+            firstInput.focus();
+          }
+        }
+      });
+    }
+  }
+
   /* ------------------------------------------------------------------------
-     9. Admin: Slide-Over Drawer ([data-drawer-open], [data-drawer-close])
+     10. Admin: Slide-Over Drawer ([data-drawer-open], [data-drawer-close])
      ------------------------------------------------------------------------ */
 
   function initDrawers() {
@@ -938,7 +1937,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     10. Storefront: Sticky Mobile PDP CTA Bar (.pdp-sticky-bar)
+     11. Storefront: Sticky Mobile PDP CTA Bar (.pdp-sticky-bar)
      ------------------------------------------------------------------------ */
 
   function initStickyPdpBar() {
@@ -990,14 +1989,18 @@
   }
 
   function init() {
+    initAdminSidebarDrawer();
+    initStorefrontMobileMenu();
     initSearchAutocomplete();
     initPdpInteractions();
+    initCartAndWishlistPages();
     initStickyPdpBar();
     initViewer360();
     initCheckoutFlow();
     initAuthForms();
     initMediaDropzones();
     initAdminForms();
+    initAdminActionsAndFilters();
     initDrawers();
   }
 
@@ -1010,6 +2013,7 @@
   window.AtelierClient = {
     getCsrfToken: getCsrfToken,
     apiFetch: apiFetch,
+    compressImageToDataUrl: compressImageToDataUrl,
     init: init,
   };
 })();

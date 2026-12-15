@@ -31,11 +31,51 @@ export function createStatelessBridge({
 } = {}) {
   const enabled = isStatelessPgEngine(dbEngine);
   let lastCatalogHydratedAt = 0;
+  const mediaDataCache = new Map();
+
+  function normalizeHydratedMedia(mediaItem) {
+    if (!mediaItem || typeof mediaItem !== "object") return mediaItem;
+    const rawDataUrl =
+      typeof mediaItem.imageDataUrl === "string" && mediaItem.imageDataUrl.startsWith("data:image/")
+        ? mediaItem.imageDataUrl
+        : typeof mediaItem.storageKey === "string" && mediaItem.storageKey.startsWith("data:image/")
+          ? mediaItem.storageKey
+          : null;
+    const normalized = { ...mediaItem };
+    delete normalized.imageDataUrl;
+    if (rawDataUrl && normalized.id) {
+      const publicUrl = `/api/media/${normalized.id}`;
+      normalized.url = publicUrl;
+      normalized.storageKey = publicUrl;
+      Object.defineProperty(normalized, "imageDataUrl", {
+        value: rawDataUrl,
+        enumerable: false,
+        writable: true,
+        configurable: true,
+      });
+      mediaDataCache.set(normalized.id, normalized);
+    } else if (!normalized.url && normalized.storageKey) {
+      normalized.url = normalized.storageKey;
+    }
+    return normalized;
+  }
+
+  function serializeMediaForDb(mediaItem) {
+    if (!mediaItem || typeof mediaItem !== "object") return mediaItem;
+    const payload = { ...mediaItem };
+    if (typeof mediaItem.imageDataUrl === "string" && mediaItem.imageDataUrl.startsWith("data:image/")) {
+      payload.imageDataUrl = mediaItem.imageDataUrl;
+    }
+    return payload;
+  }
 
   function applyHydratedProducts(products) {
     catalogRepository.products.clear();
     catalogRepository.skus.clear();
     for (const p of products || []) {
+      if (Array.isArray(p.media)) {
+        p.media = p.media.map(normalizeHydratedMedia);
+      }
       catalogRepository.products.set(p.id, p);
       for (const v of p.variants || []) {
         if (v.sku) catalogRepository.skus.add(v.sku);
@@ -62,15 +102,49 @@ export function createStatelessBridge({
     if (!enabled || !product) return;
     await dbEngine.run("sync_catalog_item", { product });
     for (const m of product.media || []) {
-      await dbEngine.run("catalog_sync_media", { productId: product.id, media: m });
+      const serialized = serializeMediaForDb(m);
+      if (serialized.imageDataUrl && serialized.id) {
+        mediaDataCache.set(serialized.id, m);
+      }
+      await dbEngine.run("catalog_sync_media", { productId: product.id, media: serialized });
     }
     invalidateCatalogCache();
   }
 
   async function syncMedia(productId, media) {
     if (!enabled || !productId || !media) return;
-    await dbEngine.run("catalog_sync_media", { productId, media });
+    const serialized = serializeMediaForDb(media);
+    if (serialized.imageDataUrl && serialized.id) {
+      mediaDataCache.set(serialized.id, media);
+    }
+    await dbEngine.run("catalog_sync_media", { productId, media: serialized });
     invalidateCatalogCache();
+  }
+
+  async function getMediaById(mediaId) {
+    if (!mediaId) return null;
+    if (mediaDataCache.has(mediaId)) {
+      return mediaDataCache.get(mediaId);
+    }
+    for (const p of catalogRepository.products.values()) {
+      const found = (p.media || []).find((m) => m.id === mediaId);
+      if (found) return found;
+    }
+    if (!enabled) return null;
+    const res = await dbEngine.run("catalog_get_media_by_id", { mediaId });
+    if (res && res.media) {
+      return normalizeHydratedMedia(res.media);
+    }
+    // Fallback: force-hydrate catalog in case the DB engine only implements catalog_list_all
+    await hydrateCatalogIfStale({ force: true });
+    if (mediaDataCache.has(mediaId)) {
+      return mediaDataCache.get(mediaId);
+    }
+    for (const p of catalogRepository.products.values()) {
+      const found = (p.media || []).find((m) => m.id === mediaId);
+      if (found) return found;
+    }
+    return null;
   }
 
   // -------------------------------------------------------------------------
@@ -300,6 +374,7 @@ export function createStatelessBridge({
     invalidateCatalogCache,
     syncProduct,
     syncMedia,
+    getMediaById,
     findCustomerByEmail,
     createCustomer,
     hydrateCart,

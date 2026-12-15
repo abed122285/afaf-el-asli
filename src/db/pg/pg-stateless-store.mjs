@@ -99,11 +99,18 @@ export async function handleStatelessStore(command, payload, pool) {
       const mediaByProd = new Map();
       for (const row of mediaRes.rows) {
         if (!mediaByProd.has(row.product_id)) mediaByProd.set(row.product_id, []);
+        const rawStorageKey = String(row.storage_key || "");
+        const isEmbeddedDataUrl = /^data:image\/(?:jpeg|png|webp);base64,/i.test(rawStorageKey);
+        const publicUrl = isEmbeddedDataUrl ? `/api/media/${row.id}` : rawStorageKey;
+        const mimeMatch = isEmbeddedDataUrl ? rawStorageKey.match(/^data:(image\/(?:jpeg|png|webp));base64,/i) : null;
         mediaByProd.get(row.product_id).push({
           id: row.id,
+          productId: row.product_id,
           colorCode: row.color_code || null,
           mediaType: row.media_type,
-          storageKey: row.storage_key,
+          url: publicUrl,
+          storageKey: publicUrl,
+          ...(isEmbeddedDataUrl ? { imageDataUrl: rawStorageKey, mimeType: mimeMatch ? mimeMatch[1].toLowerCase() : null } : {}),
           altAr: row.alt_ar || "",
           altFr: row.alt_fr || "",
           sortOrder: Number(row.sort_order || 0),
@@ -140,6 +147,10 @@ export async function handleStatelessStore(command, payload, pool) {
       const prodId = normalizeUuid(payload.productId);
       const m = payload.media || {};
       const mediaId = normalizeUuid(m.id || crypto.randomUUID());
+      const persistedStorageKey =
+        typeof m.imageDataUrl === "string" && m.imageDataUrl.startsWith("data:image/")
+          ? m.imageDataUrl
+          : m.storageKey || m.url || "";
       await pool.query(
         `INSERT INTO product_media
            (id, product_id, color_code, media_type, storage_key, alt_ar, alt_fr, sort_order, is_verified_authentic)
@@ -157,7 +168,7 @@ export async function handleStatelessStore(command, payload, pool) {
           prodId,
           m.colorCode || null,
           m.mediaType || "IMAGE",
-          m.storageKey,
+          persistedStorageKey,
           m.altAr || "",
           m.altFr || "",
           Number(m.sortOrder || 0),
@@ -165,6 +176,43 @@ export async function handleStatelessStore(command, payload, pool) {
         ],
       );
       return { ok: true, id: mediaId };
+    }
+
+    case "catalog_get_media_by_id": {
+      const rawId = String(payload.mediaId || "").trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId)) {
+        return { media: null };
+      }
+      const res = await pool.query(
+        `SELECT id, product_id, color_code, media_type, storage_key, alt_ar, alt_fr, sort_order, is_verified_authentic, created_at
+         FROM product_media
+         WHERE id = $1
+         LIMIT 1`,
+        [rawId],
+      );
+      if (res.rowCount === 0) return { media: null };
+      const row = res.rows[0];
+      const rawStorageKey = String(row.storage_key || "");
+      const isEmbeddedDataUrl = /^data:image\/(?:jpeg|png|webp);base64,/i.test(rawStorageKey);
+      const publicUrl = isEmbeddedDataUrl ? `/api/media/${row.id}` : rawStorageKey;
+      const mimeMatch = isEmbeddedDataUrl ? rawStorageKey.match(/^data:(image\/(?:jpeg|png|webp));base64,/i) : null;
+      return {
+        media: {
+          id: row.id,
+          productId: row.product_id,
+          colorCode: row.color_code || null,
+          mediaType: row.media_type,
+          url: publicUrl,
+          storageKey: publicUrl,
+          imageDataUrl: isEmbeddedDataUrl ? rawStorageKey : null,
+          mimeType: mimeMatch ? mimeMatch[1].toLowerCase() : null,
+          altAr: row.alt_ar || "",
+          altFr: row.alt_fr || "",
+          sortOrder: Number(row.sort_order || 0),
+          isVerifiedAuthentic: Boolean(row.is_verified_authentic),
+          createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+        },
+      };
     }
 
     // -------------------------------------------------------------------------

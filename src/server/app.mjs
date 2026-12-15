@@ -159,6 +159,63 @@ function readJsonBody(req, maxBytes = Number(process.env.MAX_JSON_BODY_BYTES || 
   });
 }
 
+async function readAuthBody(req, maxBytes = Number(process.env.MAX_JSON_BODY_BYTES || 16384)) {
+  const contentType = String(req.headers["content-type"] || "").toLowerCase();
+  if (!contentType.includes("application/x-www-form-urlencoded")) {
+    const body = await readJsonBody(req, maxBytes);
+    return { body, isForm: false };
+  }
+  let raw = "";
+  if (req && req.body !== undefined && req.body !== null) {
+    if (typeof req.body === "object" && !Buffer.isBuffer(req.body)) {
+      return { body: req.body, isForm: true };
+    }
+    raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : String(req.body);
+    if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+      const err = new Error("PAYLOAD_TOO_LARGE");
+      err.code = "PAYLOAD_TOO_LARGE";
+      err.statusCode = 413;
+      throw err;
+    }
+  } else if (!req.readableEnded) {
+    raw = await new Promise((resolve, reject) => {
+      const chunks = [];
+      let totalBytes = 0;
+      let oversized = false;
+      req.on("data", (chunk) => {
+        if (oversized) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        totalBytes += buf.length;
+        if (totalBytes > maxBytes) {
+          oversized = true;
+          chunks.length = 0;
+          return;
+        }
+        chunks.push(buf);
+      });
+      req.on("end", () => {
+        if (oversized) {
+          const err = new Error("PAYLOAD_TOO_LARGE");
+          err.code = "PAYLOAD_TOO_LARGE";
+          err.statusCode = 413;
+          reject(err);
+          return;
+        }
+        resolve(Buffer.concat(chunks).toString("utf8"));
+      });
+      req.on("error", reject);
+    });
+  }
+  const params = new URLSearchParams(raw);
+  return {
+    body: {
+      email: params.get("email") || "",
+      password: params.get("password") || "",
+    },
+    isForm: true,
+  };
+}
+
 function setSecurityHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -483,6 +540,40 @@ export function createRequestHandler({
       }
     }
 
+    // 1.45 Public Read-Only Direct Media Serving (GET /api/media/:mediaId)
+    const directMediaMatch = pathname.match(/^\/api\/media\/([a-zA-Z0-9-]{8,64})$/);
+    if ((req.method === "GET" || req.method === "HEAD") && directMediaMatch) {
+      const mediaId = directMediaMatch[1];
+      let mediaItem = null;
+      for (const prod of catalogRepository.listAll()) {
+        const hit = (prod.media || []).find((m) => m.id === mediaId);
+        if (hit) {
+          mediaItem = hit;
+          break;
+        }
+      }
+      if (!mediaItem || !mediaItem.imageDataUrl) {
+        mediaItem = await statelessBridge.getMediaById(mediaId);
+      }
+      const dataUrl = typeof mediaItem?.imageDataUrl === "string" ? mediaItem.imageDataUrl : "";
+      const parsed = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+      if (!parsed) {
+        res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(req.method === "HEAD" ? "" : JSON.stringify({ error: "MEDIA_NOT_FOUND" }));
+        return;
+      }
+      const contentType = parsed[1].toLowerCase();
+      const binary = Buffer.from(parsed[2], "base64");
+      res.writeHead(200, {
+        "Content-Type": contentType,
+        "Content-Length": String(binary.length),
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(req.method === "HEAD" ? "" : binary);
+      return;
+    }
+
     // 1.5 Technical SEO endpoints (/robots.txt, /sitemap.xml)
     if (
       handleSeoRoutes({
@@ -669,12 +760,12 @@ export function createRequestHandler({
         await statelessBridge.persistCart({ customerId: customer.id, guestToken: cookies.afaf_guest_cart || null });
         await statelessBridge.persistWishlist({ customerId: customer.id, guestToken: cookies.afaf_guest_wishlist || null });
 
-        const setCookies = [buildCookieString("afaf_customer_session", token)];
+        const setCookies = [buildCookieString("afaf_customer_session", token, { req })];
         if (cookies.afaf_guest_cart) {
-          setCookies.push(buildCookieString("afaf_guest_cart", "", { maxAge: 0 }));
+          setCookies.push(buildCookieString("afaf_guest_cart", "", { maxAge: 0, req }));
         }
         if (cookies.afaf_guest_wishlist) {
-          setCookies.push(buildCookieString("afaf_guest_wishlist", "", { maxAge: 0 }));
+          setCookies.push(buildCookieString("afaf_guest_wishlist", "", { maxAge: 0, req }));
         }
 
         res.writeHead(200, {
@@ -731,7 +822,7 @@ export function createRequestHandler({
       }
       res.writeHead(200, {
         "Content-Type": "application/json",
-        "Set-Cookie": buildCookieString("afaf_customer_session", "", { maxAge: 0 }),
+        "Set-Cookie": buildCookieString("afaf_customer_session", "", { maxAge: 0, req }),
       });
       res.end(JSON.stringify({ ok: true }));
       return;
@@ -783,7 +874,7 @@ export function createRequestHandler({
         });
         const headers = { "Content-Type": "application/json; charset=utf-8" };
         if (!customer && cart.guestToken) {
-          headers["Set-Cookie"] = buildCookieString("afaf_guest_cart", cart.guestToken);
+          headers["Set-Cookie"] = buildCookieString("afaf_guest_cart", cart.guestToken, { req });
         }
         res.writeHead(200, headers);
         res.end(JSON.stringify(cart));
@@ -866,7 +957,7 @@ export function createRequestHandler({
       });
       const headers = { "Content-Type": "application/json; charset=utf-8" };
       if (cookies.afaf_guest_cart) {
-        headers["Set-Cookie"] = buildCookieString("afaf_guest_cart", "", { maxAge: 0 });
+        headers["Set-Cookie"] = buildCookieString("afaf_guest_cart", "", { maxAge: 0, req });
       }
       res.writeHead(200, headers);
       res.end(JSON.stringify(report));
@@ -918,7 +1009,7 @@ export function createRequestHandler({
         });
         const headers = { "Content-Type": "application/json; charset=utf-8" };
         if (!customer && result.wishlist.guestToken) {
-          headers["Set-Cookie"] = buildCookieString("afaf_guest_wishlist", result.wishlist.guestToken);
+          headers["Set-Cookie"] = buildCookieString("afaf_guest_wishlist", result.wishlist.guestToken, { req });
         }
         res.writeHead(200, headers);
         res.end(JSON.stringify(result));
@@ -987,7 +1078,7 @@ export function createRequestHandler({
       });
       const headers = { "Content-Type": "application/json; charset=utf-8" };
       if (cookies.afaf_guest_wishlist) {
-        headers["Set-Cookie"] = buildCookieString("afaf_guest_wishlist", "", { maxAge: 0 });
+        headers["Set-Cookie"] = buildCookieString("afaf_guest_wishlist", "", { maxAge: 0, req });
       }
       res.writeHead(200, headers);
       res.end(JSON.stringify(report));
@@ -1009,12 +1100,19 @@ export function createRequestHandler({
         return;
       }
       try {
-        const body = await readJsonBody(req);
+        const { body, isForm } = await readAuthBody(req);
+        const acceptHeader = String(req.headers.accept || "").toLowerCase();
+        const wantsHtmlRedirect = isForm && acceptHeader.includes("text/html") && !acceptHeader.includes("application/json");
         const email = String(body.email ?? "").trim().toLowerCase();
         const password = String(body.password ?? "");
         const dbStaff = await admService.findStaffByEmail(email);
         const staff = dbStaff || staffMap.get(email);
         if (!staff || !staff.isActive || !verifyPassword(password, staff.passwordHash)) {
+          if (wantsHtmlRedirect) {
+            res.writeHead(303, { Location: "/admin/login?error=invalid" });
+            res.end();
+            return;
+          }
           res.writeHead(401, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "INVALID_CREDENTIALS" }));
           return;
@@ -1033,9 +1131,17 @@ export function createRequestHandler({
           sessionSecret,
         );
         const csrfToken = createCsrfToken(sid, csrfSecret);
+        if (wantsHtmlRedirect) {
+          res.writeHead(303, {
+            Location: "/admin/dashboard",
+            "Set-Cookie": buildCookieString("afaf_session", token, { req }),
+          });
+          res.end();
+          return;
+        }
         res.writeHead(200, {
           "Content-Type": "application/json",
-          "Set-Cookie": buildCookieString("afaf_session", token),
+          "Set-Cookie": buildCookieString("afaf_session", token, { req }),
         });
         res.end(JSON.stringify({ ok: true, roles: staff.roles, csrfToken }));
         return;
@@ -1079,7 +1185,7 @@ export function createRequestHandler({
       }
       res.writeHead(200, {
         "Content-Type": "application/json",
-        "Set-Cookie": buildCookieString("afaf_session", "", { maxAge: 0 }),
+        "Set-Cookie": buildCookieString("afaf_session", "", { maxAge: 0, req }),
       });
       res.end(JSON.stringify({ ok: true }));
       return;
@@ -1130,7 +1236,14 @@ export function createRequestHandler({
       try {
         const body = await readJsonBody(req);
         const created = catalogRepository.createProduct(body, { actorStaffId: actor.sub });
-        await statelessBridge.syncProduct(created);
+        if (statelessBridge.enabled) {
+          await statelessBridge.syncProduct(created);
+        } else if (dbEngine && typeof dbEngine.run === "function") {
+          if (typeof dbEngine.init === "function") {
+            await dbEngine.init();
+          }
+          await dbEngine.run("sync_catalog_item", { product: created });
+        }
         res.writeHead(201, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, id: created.id, slug: created.slug }));
       } catch (err) {
@@ -1211,6 +1324,15 @@ export function createRequestHandler({
                 actorStaffId: actor.sub,
                 idempotencyKey: body.idempotencyKey || null,
               });
+        if (statelessBridge.enabled) {
+          const upperSku = sku.toUpperCase();
+          const affectedProduct = catalogRepository
+            .listAll()
+            .find((p) => (p.variants || []).some((v) => String(v.sku || "").toUpperCase() === upperSku));
+          if (affectedProduct) {
+            await statelessBridge.syncProduct(affectedProduct);
+          }
+        }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(result));
       } catch (err) {
@@ -1247,6 +1369,15 @@ export function createRequestHandler({
           actorStaff: actor,
           idempotencyKey: body.idempotencyKey || null,
         });
+        if (statelessBridge.enabled && result?.sku) {
+          const upperSku = String(result.sku).toUpperCase();
+          const affectedProduct = catalogRepository
+            .listAll()
+            .find((p) => (p.variants || []).some((v) => String(v.sku || "").toUpperCase() === upperSku));
+          if (affectedProduct) {
+            await statelessBridge.syncProduct(affectedProduct);
+          }
+        }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(result));
       } catch (err) {

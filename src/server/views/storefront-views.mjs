@@ -171,11 +171,18 @@ function renderProductCard(product, locale) {
   const stockLabel = inStock
     ? pickText(loc, "متوفر", "En stock")
     : pickText(loc, "نفد المخزون", "Rupture de stock");
+  const firstMediaImage = Array.isArray(product.media)
+    ? product.media.find(
+        (m) => (m.mediaType || m.media_type || "IMAGE") === "IMAGE" && (m.url || m.storageKey || m.storage_key),
+      )
+    : null;
   const primaryImage =
     product.primaryImageUrl ||
     product.imageUrl ||
-    (Array.isArray(product.images) && product.images[0]?.url) ||
-    (Array.isArray(product.media) && product.media[0]?.url) ||
+    (Array.isArray(product.images) && (product.images[0]?.url || product.images[0]?.storageKey)) ||
+    firstMediaImage?.url ||
+    firstMediaImage?.storageKey ||
+    firstMediaImage?.storage_key ||
     null;
 
   const uniqueColors = [];
@@ -330,15 +337,15 @@ export function renderStorefrontShell({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/assets/design-tokens.css?v=2">
-  <link rel="stylesheet" href="/assets/rtl.css?v=2">
-  <link rel="stylesheet" href="/assets/components.css?v=2">
+  <link rel="stylesheet" href="/assets/design-tokens.css?v=3">
+  <link rel="stylesheet" href="/assets/rtl.css?v=3">
+  <link rel="stylesheet" href="/assets/components.css?v=3">
   <link rel="stylesheet" href="/assets/vendor/lenis.css">
   <link rel="stylesheet" href="/assets/vendor/photoswipe.css">
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=2">
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=3">
   <script src="/assets/vendor/lenis.min.js" defer></script>
   <script src="/assets/vendor/embla-carousel.umd.js" defer></script>
-  <script src="/assets/atelier-client.js" defer></script>
+  <script src="/assets/atelier-client.js?v=3" defer></script>
 </head>
 <body class="atelier-body" data-locale="${loc}" data-dir="${dir}">
   <a class="skip-link" href="#main-content">${escapeHtml(pickText(loc, "انتقلي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
@@ -361,6 +368,11 @@ export function renderStorefrontShell({
         <a href="/${loc}"${activeNav === "home" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.home)}</a>
         <a href="/${loc}/abayas"${activeNav === "abayas" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.abayas)}</a>
         <a href="/${loc}/hijabs"${activeNav === "hijabs" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.hijabs)}</a>
+        <div class="mobile-nav-extra">
+          <a href="/${loc}/wishlist"${activeNav === "wishlist" ? ' aria-current="page"' : ""}>${escapeHtml(t.nav.wishlist)}</a>
+          <a href="${customerHref}"${activeNav === "account" ? ' aria-current="page"' : ""}>${escapeHtml(customerLabel)}</a>
+          <a href="/${loc}/tracking"${activeNav === "tracking" || activeNav === "track" ? ' aria-current="page"' : ""}>${escapeHtml(t.tracking.title)}</a>
+        </div>
       </nav>
 
       <form class="header-search" method="GET" action="/${loc}/search" role="search" data-search-form>
@@ -371,7 +383,7 @@ export function renderStorefrontShell({
       </form>
 
       <div class="header-actions">
-        <a class="icon-action" href="/${loc}/wishlist"${activeNav === "wishlist" ? ' aria-current="page"' : ""} aria-label="${escapeHtml(t.nav.wishlist)}" title="${escapeHtml(t.nav.wishlist)}">
+        <a class="icon-action header-wishlist-action" href="/${loc}/wishlist"${activeNav === "wishlist" ? ' aria-current="page"' : ""} aria-label="${escapeHtml(t.nav.wishlist)}" title="${escapeHtml(t.nav.wishlist)}">
           ${ICONS.heart}
         </a>
         <a class="icon-action cart-action" href="/${loc}/cart"${activeNav === "cart" ? ' aria-current="page"' : ""} aria-label="${escapeHtml(t.nav.cart)}" title="${escapeHtml(t.nav.cart)}">
@@ -1192,18 +1204,22 @@ export function renderProductDetailPage({
     </div>
 
     <div class="pdp-sticky-bar" data-pdp-sticky-bar role="region" aria-label="${escapeHtml(pickText(loc, "إضافة سريعة إلى السلة", "Ajout rapide au panier"))}">
-      <div class="pdp-sticky-info">
-        <strong class="pdp-sticky-title">${escapeHtml(name)}</strong>
-        <span class="pdp-sticky-price" data-sticky-price>${escapeHtml(priceText)}</span>
+      <div class="pdp-sticky-bar-inner">
+        <div class="pdp-sticky-info pdp-sticky-bar-info">
+          <strong class="pdp-sticky-title pdp-sticky-bar-title">${escapeHtml(name)}</strong>
+          <span class="pdp-sticky-price pdp-sticky-bar-price" data-sticky-price>${escapeHtml(priceText)}</span>
+        </div>
+        <div class="pdp-sticky-bar-actions">
+          <button type="button" class="button button-primary pdp-sticky-cta" data-add-to-cart data-product-id="${escapeHtml(String(productId))}" data-variant-id="${escapeHtml(String(defaultVariantId))}"${!anyInStock ? " disabled" : ""}>
+            ${ICONS.bag}
+            <span>${escapeHtml(
+              anyInStock
+                ? pickText(loc, "إضافة إلى السلة", "Ajouter au panier")
+                : pickText(loc, "نفد المخزون", "Indisponible"),
+            )}</span>
+          </button>
+        </div>
       </div>
-      <button type="button" class="button button-primary pdp-sticky-cta" data-add-to-cart data-product-id="${escapeHtml(String(productId))}" data-variant-id="${escapeHtml(String(defaultVariantId))}"${!anyInStock ? " disabled" : ""}>
-        ${ICONS.bag}
-        <span>${escapeHtml(
-          anyInStock
-            ? pickText(loc, "إضافة إلى السلة", "Ajouter au panier")
-            : pickText(loc, "نفد المخزون", "Indisponible"),
-        )}</span>
-      </button>
     </div>
   </section>`;
 }
@@ -1313,7 +1329,7 @@ export function renderCartPage({ locale = "ar", cart = null } = {}) {
                         <button type="button" class="qty-btn" data-cart-qty-inc data-item-id="${escapeHtml(String(itemId))}" aria-label="${escapeHtml(pickText(loc, "زيادة الكمية", "Augmenter la quantité"))}">+</button>
                       </div>
                     </td>
-                    <td>${escapeHtml(lineTotal)}</td>
+                    <td class="cart-line-total">${escapeHtml(lineTotal)}</td>
                     <td>
                       <button type="button" class="icon-action" data-cart-remove data-item-id="${escapeHtml(String(itemId))}" aria-label="${escapeHtml(pickText(loc, "حذف من السلة", "Retirer du panier"))}">${ICONS.trash}</button>
                     </td>
@@ -1365,7 +1381,7 @@ export function renderWishlistPage({ locale = "ar", wishlist = null } = {}) {
 
   const contentHtml = items.length
     ? `<div class="surface-card">
-        <table class="data-table">
+        <table class="data-table wishlist-table">
           <thead>
             <tr>
               <th>${escapeHtml(t.wishlist.title)}</th>
@@ -1924,7 +1940,7 @@ export function renderCustomerAccountPage({
       <h2>${escapeHtml(pickText(loc, "سجل الطلبات", "Historique des commandes"))}</h2>
       ${
         safeOrders.length
-          ? `<table class="data-table">
+          ? `<table class="data-table orders-table">
               <thead>
                 <tr>
                   <th>${escapeHtml(pickText(loc, "المرجع", "Référence"))}</th>

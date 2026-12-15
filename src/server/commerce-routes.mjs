@@ -10,6 +10,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SUPPORTED_LOCALES = new Set(["ar", "fr"]);
 const ALLOWED_PRODUCT_STATUSES = new Set(["DRAFT", "PUBLISHED", "ARCHIVED"]);
 const ALLOWED_MEDIA_TYPES = new Set(["IMAGE", "DETAIL_IMAGE", "VIDEO", "SEQ_360"]);
+const ALLOWED_IMAGE_DATA_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_IMAGE_BINARY_BYTES = Math.floor(2.5 * 1024 * 1024); // 2.5 MB decoded image limit
+const MEDIA_UPLOAD_MAX_BODY_BYTES = Math.floor(3.5 * 1024 * 1024); // 3.5 MB JSON body limit for base64 upload
 const ORDER_REF_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,63}$/i;
 
 const CATALOG_READ_PERMISSION = PERMISSIONS.CATALOG_READ ?? PERMISSIONS.PRODUCTS_READ;
@@ -166,9 +169,9 @@ async function resolveOptionalCustomer(requireCustomer, req) {
   }
 }
 
-async function parseBodySafe(readJsonBody, req, res, sendJson) {
+async function parseBodySafe(readJsonBody, req, res, sendJson, maxBytes = undefined) {
   try {
-    const body = await readJsonBody(req);
+    const body = maxBytes !== undefined ? await readJsonBody(req, maxBytes) : await readJsonBody(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       respondJson(res, sendJson, 400, {
         error: "INVALID_JSON",
@@ -277,6 +280,93 @@ function validateSafeStorageKey(rawKey) {
   return {
     ok: false,
     reason: "storageKey must start with /assets/ or https://",
+  };
+}
+
+function hasValidImageMagicBytes(mimeType, buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return false;
+  if (mimeType === "image/jpeg") {
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  }
+  if (mimeType === "image/png") {
+    return (
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    );
+  }
+  if (mimeType === "image/webp") {
+    return (
+      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buf.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  return false;
+}
+
+function validateImageDataUrl(rawDataUrl) {
+  if (typeof rawDataUrl !== "string" || !rawDataUrl.trim()) {
+    return { ok: false, statusCode: 400, error: "INVALID_IMAGE_DATA_URL", reason: "imageDataUrl must be a non-empty base64 data URI" };
+  }
+  const trimmed = rawDataUrl.trim();
+  const match = trimmed.match(/^data:([a-z0-9.+\/-]+);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "INVALID_IMAGE_DATA_URL",
+      reason: "imageDataUrl must be a valid base64 data URI (image/jpeg, image/png, or image/webp)",
+    };
+  }
+  const mimeType = match[1].toLowerCase();
+  if (!ALLOWED_IMAGE_DATA_MIMES.has(mimeType)) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "UNSUPPORTED_IMAGE_MIME_TYPE",
+      reason: `Unsupported MIME type '${mimeType}'. Only image/jpeg, image/png, and image/webp are allowed.`,
+    };
+  }
+  const cleanBase64 = match[2].replace(/\s+/g, "");
+  if (!cleanBase64 || cleanBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64)) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "INVALID_IMAGE_DATA_URL",
+      reason: "imageDataUrl contains malformed base64 data",
+    };
+  }
+  const buffer = Buffer.from(cleanBase64, "base64");
+  if (!buffer.length) {
+    return { ok: false, statusCode: 400, error: "INVALID_IMAGE_DATA_URL", reason: "Decoded image payload is empty" };
+  }
+  if (buffer.length > MAX_IMAGE_BINARY_BYTES) {
+    return {
+      ok: false,
+      statusCode: 413,
+      error: "IMAGE_TOO_LARGE",
+      reason: `Decoded image exceeds maximum allowed size of 2.5MB (${MAX_IMAGE_BINARY_BYTES} bytes)`,
+    };
+  }
+  if (!hasValidImageMagicBytes(mimeType, buffer)) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "INVALID_IMAGE_SIGNATURE",
+      reason: `Decoded binary content does not match declared MIME type '${mimeType}'`,
+    };
+  }
+  return {
+    ok: true,
+    mimeType,
+    buffer,
+    byteLength: buffer.length,
+    normalizedDataUrl: `data:${mimeType};base64,${cleanBase64}`,
   };
 }
 
@@ -536,7 +626,7 @@ export async function handleCommerceRoutes(ctx) {
       hasVerifiedDetails: Boolean(p.hasVerifiedDetails),
       translations: p.translations,
       variants: Array.isArray(p.variants) ? p.variants : [],
-      media: Array.isArray(p.media) ? p.media : [],
+      media: Array.isArray(p.media) ? p.media.map((m) => ({ ...m, url: m.url || m.storageKey })) : [],
       createdAt: p.createdAt,
     }));
 
@@ -705,7 +795,9 @@ export async function handleCommerceRoutes(ctx) {
     if (updates.translations !== undefined) product.translations = updates.translations;
 
     try {
-      if (dbEngine && typeof dbEngine.run === "function") {
+      if (statelessBridge?.enabled) {
+        await statelessBridge.syncProduct(product);
+      } else if (dbEngine && typeof dbEngine.run === "function") {
         if (typeof dbEngine.init === "function") {
           await dbEngine.init();
         }
@@ -749,6 +841,82 @@ export async function handleCommerceRoutes(ctx) {
   }
 
   // ---------------------------------------------------------------------------
+  // 3c. DELETE /api/admin/products/:id (Safe Archive — Preserves Order History)
+  // ---------------------------------------------------------------------------
+  if (req.method === "DELETE" && adminProductMatch) {
+    const staff = await verifyStaffGuard(
+      requireStaff,
+      req,
+      res,
+      sendJson,
+      CATALOG_WRITE_PERMISSION,
+    );
+    if (!staff) return true;
+    if (!(await verifyCsrfGuard(requireCsrf, req, res, sendJson, staff))) return true;
+
+    let productId;
+    try {
+      productId = decodeURIComponent(adminProductMatch[1]);
+    } catch {
+      respondJson(res, sendJson, 400, { error: "INVALID_PRODUCT_ID" });
+      return true;
+    }
+
+    const product = findProductById(catalog, productId);
+    if (!product) {
+      respondJson(res, sendJson, 404, { error: "PRODUCT_NOT_FOUND" });
+      return true;
+    }
+
+    product.status = "ARCHIVED";
+
+    try {
+      if (statelessBridge?.enabled) {
+        await statelessBridge.syncProduct(product);
+      } else if (dbEngine && typeof dbEngine.run === "function") {
+        if (typeof dbEngine.init === "function") {
+          await dbEngine.init();
+        }
+        await dbEngine.run("sync_catalog_item", { product });
+      }
+    } catch (err) {
+      logger?.error?.("ADMIN_PRODUCT_ARCHIVE_SYNC_FAILED", {
+        productId: product.id,
+        staffId: staff.sub || staff.id || null,
+        message: err?.message || "Catalog archive sync failed",
+      });
+      respondJson(res, sendJson, 500, {
+        error: "CATALOG_SYNC_FAILED",
+        message: "Product archived in memory but failed to sync to database",
+      });
+      return true;
+    }
+
+    if (Array.isArray(catalog?.auditLog)) {
+      catalog.auditLog.push({
+        action: "PRODUCT_ARCHIVED",
+        entityType: "product",
+        entityId: product.id,
+        actorStaffId: staff.sub || staff.id || null,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    logger?.info?.("ADMIN_PRODUCT_ARCHIVED", {
+      productId: product.id,
+      staffId: staff.sub || staff.id || null,
+    });
+
+    respondJson(res, sendJson, 200, {
+      ok: true,
+      id: product.id,
+      status: product.status,
+      product,
+    });
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------
   // 4. POST /api/admin/products/:id/media
   // ---------------------------------------------------------------------------
   const adminMediaMatch = pathname.match(/^\/api\/admin\/products\/([^/]+)\/media$/);
@@ -777,10 +945,20 @@ export async function handleCommerceRoutes(ctx) {
       return true;
     }
 
-    const body = await parseBodySafe(readJsonBody, req, res, sendJson);
+    const body = await parseBodySafe(readJsonBody, req, res, sendJson, MEDIA_UPLOAD_MAX_BODY_BYTES);
     if (!body) return true;
 
-    const mediaType = typeof body.mediaType === "string" ? body.mediaType.trim().toUpperCase() : "";
+    const hasImageDataUrl =
+      body.imageDataUrl !== undefined && body.imageDataUrl !== null && body.imageDataUrl !== "";
+    const hasUrlAlias = body.url !== undefined && body.url !== null && body.url !== "";
+
+    const rawMediaType =
+      body.mediaType === undefined && (hasImageDataUrl || hasUrlAlias)
+        ? "IMAGE"
+        : typeof body.mediaType === "string"
+          ? body.mediaType.trim().toUpperCase()
+          : "";
+    const mediaType = rawMediaType;
     if (!ALLOWED_MEDIA_TYPES.has(mediaType)) {
       respondJson(res, sendJson, 400, {
         error: "VALIDATION_ERROR",
@@ -790,14 +968,37 @@ export async function handleCommerceRoutes(ctx) {
       return true;
     }
 
-    const keyValidation = validateSafeStorageKey(body.storageKey);
-    if (!keyValidation.ok) {
-      respondJson(res, sendJson, 400, {
-        error: "INVALID_STORAGE_KEY",
-        field: "storageKey",
-        message: keyValidation.reason,
-      });
-      return true;
+    let resolvedStorageKey = null;
+    let resolvedPublicUrl = null;
+    let validatedImageData = null;
+    const mediaId = randomUUID();
+
+    if (hasImageDataUrl) {
+      const imgValidation = validateImageDataUrl(body.imageDataUrl);
+      if (!imgValidation.ok) {
+        respondJson(res, sendJson, imgValidation.statusCode || 400, {
+          error: imgValidation.error || "INVALID_IMAGE_DATA_URL",
+          field: "imageDataUrl",
+          message: imgValidation.reason,
+        });
+        return true;
+      }
+      validatedImageData = imgValidation;
+      resolvedPublicUrl = `/api/media/${mediaId}`;
+      resolvedStorageKey = resolvedPublicUrl;
+    } else {
+      const rawKey = body.storageKey !== undefined ? body.storageKey : body.url;
+      const keyValidation = validateSafeStorageKey(rawKey);
+      if (!keyValidation.ok) {
+        respondJson(res, sendJson, 400, {
+          error: "INVALID_STORAGE_KEY",
+          field: body.storageKey !== undefined ? "storageKey" : "url",
+          message: keyValidation.reason,
+        });
+        return true;
+      }
+      resolvedStorageKey = keyValidation.value;
+      resolvedPublicUrl = keyValidation.value;
     }
 
     if (body.colorCode !== undefined && body.colorCode !== null && typeof body.colorCode !== "string") {
@@ -866,10 +1067,12 @@ export async function handleCommerceRoutes(ctx) {
     }
 
     const mediaEntry = {
-      id: randomUUID(),
+      id: mediaId,
       productId: product.id,
       mediaType,
-      storageKey: keyValidation.value,
+      url: resolvedPublicUrl,
+      storageKey: resolvedStorageKey,
+      ...(validatedImageData ? { mimeType: validatedImageData.mimeType, byteLength: validatedImageData.byteLength } : {}),
       colorCode,
       altAr: (body.altAr || "").trim(),
       altFr: (body.altFr || "").trim(),
@@ -878,6 +1081,15 @@ export async function handleCommerceRoutes(ctx) {
       isVerifiedAuthentic: true,
       createdAt: new Date().toISOString(),
     };
+
+    if (validatedImageData) {
+      Object.defineProperty(mediaEntry, "imageDataUrl", {
+        value: validatedImageData.normalizedDataUrl,
+        enumerable: false,
+        writable: true,
+        configurable: true,
+      });
+    }
 
     product.media.push(mediaEntry);
     product.media.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));

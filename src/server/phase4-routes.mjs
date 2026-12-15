@@ -37,7 +37,7 @@ export async function handlePhase4Routes({
   }
 
   // 2. Verified Delivery Quote API
-  if (req.method === "GET" && pathname === "/api/delivery/quotes") {
+  if (req.method === "GET" && (pathname === "/api/delivery/quotes" || pathname === "/api/delivery/quote")) {
     try {
       const wilayaCode = url.searchParams.get("wilaya") || "";
       const communeCode = url.searchParams.get("commune") || "";
