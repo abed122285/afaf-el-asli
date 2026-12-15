@@ -25,6 +25,7 @@ export const MIGRATION_FILES = [
   "0007_phase8_audit_immutability_and_hardening.sql",
   "0008_level2_performance_indexes.sql",
   "0009_stateless_serverless_persistence.sql",
+  "0010_boutique_default_models.sql",
 ];
 
 async function main() {
@@ -81,7 +82,7 @@ async function main() {
       console.log(`APPLIED: ${filename}`);
     }
 
-    console.log("PASS: All migrations 0001-0009 are up to date.");
+    console.log("PASS: All migrations 0001-0010 are up to date.");
   } finally {
     await client.end();
   }

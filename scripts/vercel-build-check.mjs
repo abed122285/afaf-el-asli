@@ -2,7 +2,7 @@
 /**
  * AFAF EL ASLI — Vercel Build Verification & Asset Sync Script (Phase 10 + Audit Hardening)
  * Syncs design-system CSS into public/assets/ so Vercel's CDN serves them directly (preventing 404s),
- * then verifies required static assets, immutable brand logo SHA-256, migrations 0001-0009,
+ * then verifies required static assets, immutable brand logo SHA-256, migrations 0001-0010,
  * Vercel Serverless entry points, and vercel.json syntax before deployment.
  */
 import { createHash } from "node:crypto";
@@ -43,10 +43,16 @@ const requiredFiles = [
   "public/assets/rtl.css",
   "public/assets/components.css",
   "public/assets/atelier-client.js",
+  "public/assets/boutique-client.js",
+  "public/assets/boutique/room.webp",
+  "public/assets/boutique/bag.webp",
   "db/migrations/0001_initial_schema.sql",
   "db/migrations/0007_phase8_audit_immutability_and_hardening.sql",
   "db/migrations/0008_level2_performance_indexes.sql",
   "db/migrations/0009_stateless_serverless_persistence.sql",
+  "db/migrations/0010_boutique_default_models.sql",
+  "src/lib/catalog/boutique-defaults.mjs",
+  "src/server/views/boutique-view.mjs",
   "src/db/pg/pg-stateless-store.mjs",
   "src/server/stateless-bridge.mjs",
   "src/server/seo-routes.mjs",
@@ -75,5 +81,5 @@ if (!Array.isArray(vercelCfg.rewrites) || vercelCfg.rewrites.length === 0) {
 }
 
 console.log(
-  "VERCEL_BUILD_CHECK_PASS: CSS synced to public/assets/, entry points, migrations 0001-0009, seo-routes, vercel.json, and immutable logo verified.",
+  "VERCEL_BUILD_CHECK_PASS: CSS synced to public/assets/, entry points, migrations 0001-0010, seo-routes, vercel.json, and immutable logo verified.",
 );

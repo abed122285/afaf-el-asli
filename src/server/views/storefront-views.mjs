@@ -7,6 +7,7 @@ import {
 import { escapeHtml } from "../../lib/security/session.mjs";
 import { isSafeExternalUrl, sanitizeHexColor, getAnalyticsConfig } from "../../lib/security/headers.mjs";
 import { ABAYA_SIZES } from "../../lib/domain/state-machines.mjs";
+import { renderHomepageBoutiquePortal } from "./boutique-view.mjs";
 
 const MASTER_LOGO_PATH = "/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png";
 const WEB_LOGO_WEBP_PATH = "/assets/brand/afaf-logo-web.webp";
@@ -745,6 +746,8 @@ export function renderStorefrontShell({
   structuredData = null,
   csrfToken = "",
   cartCount = 0,
+  copyOverrides = {},
+  whatsappProductTitle = "",
   bodyHtml = "",
 } = {}) {
   const loc = resolveLocale(locale);
@@ -812,11 +815,31 @@ export function renderStorefrontShell({
     "@graph": globalGraph,
   });
 
-  const footerTagline = pickText(
-    loc,
-    "دار جزائرية للأزياء المحتشمة الراقية — عبايات وحجابات مفصّلة بعناية مع توصيل إلى 69 ولاية والدفع نقداً عند الاستلام.",
-    "Maison algérienne de mode modeste — abayas et hijabs confectionnés en atelier avec livraison vers 69 wilayas et paiement à la livraison.",
-  );
+  const safeCopy = copyOverrides && typeof copyOverrides === "object" ? copyOverrides : {};
+  const footerTagline =
+    (loc === "fr" ? safeCopy.footerTaglineFr : safeCopy.footerTaglineAr) ||
+    pickText(
+      loc,
+      "دار جزائرية للأزياء المحتشمة الراقية — عبايات وحجابات مفصّلة بعناية مع توصيل إلى 69 ولاية والدفع نقداً عند الاستلام.",
+      "Maison algérienne de mode modeste — abayas et hijabs confectionnés en atelier avec livraison vers 69 wilayas et paiement à la livraison.",
+    );
+
+  const rawWaNumber = String(safeCopy.whatsappNumber || process.env.STORE_WHATSAPP_NUMBER || "").replace(/[^0-9]/g, "");
+  const waPrefillText = whatsappProductTitle
+    ? pickText(
+        loc,
+        `السلام عليكم، أريد الاستفسار عن المقاس أو طلب: ${whatsappProductTitle}`,
+        `Bonjour, je souhaite un conseil taille ou commander : ${whatsappProductTitle}`,
+      )
+    : pickText(
+        loc,
+        "السلام عليكم، أحتاج مساعدة في اختيار المقاس أو الطلب من عفاف الأصلي.",
+        "Bonjour, j'ai besoin d'aide pour choisir ma taille ou commander chez AFAF EL ASLI.",
+      );
+  const waHref = rawWaNumber
+    ? `https://wa.me/${rawWaNumber}?text=${encodeURIComponent(waPrefillText)}`
+    : `/${loc}/contact`;
+  const waTargetAttrs = rawWaNumber ? ' target="_blank" rel="noopener noreferrer"' : "";
 
   const { ga4MeasurementId, metaPixelId } = getAnalyticsConfig();
   const analyticsMetaTags = [
@@ -854,15 +877,16 @@ export function renderStorefrontShell({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/assets/design-tokens.css?v=8">
-  <link rel="stylesheet" href="/assets/rtl.css?v=8">
-  <link rel="stylesheet" href="/assets/components.css?v=8">
+  <link rel="stylesheet" href="/assets/design-tokens.css?v=9">
+  <link rel="stylesheet" href="/assets/rtl.css?v=9">
+  <link rel="stylesheet" href="/assets/components.css?v=9">
   <link rel="stylesheet" href="/assets/vendor/lenis.css">
   <link rel="stylesheet" href="/assets/vendor/photoswipe.css">
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=8">
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=9">
   <script src="/assets/vendor/lenis.min.js" defer></script>
   <script src="/assets/vendor/embla-carousel.umd.js" defer></script>
-  <script src="/assets/atelier-client.js?v=8" defer></script>
+  <script src="/assets/atelier-client.js?v=9" defer></script>
+  ${activeNav === "home" ? `<script src="/assets/boutique-client.js?v=1" defer></script>` : ""}
 </head>
 <body class="atelier-body" data-locale="${loc}" data-dir="${dir}">
   <div class="scroll-progress-bar" data-scroll-progress aria-hidden="true"></div>
@@ -896,6 +920,10 @@ export function renderStorefrontShell({
       </form>
 
       <div class="header-actions">
+        <button type="button" class="icon-action theme-toggle-btn" data-theme-toggle aria-label="${escapeHtml(pickText(loc, "تبديل الوضع الداكن والفاتح", "Basculer le mode sombre / clair"))}" title="${escapeHtml(pickText(loc, "الوضع الداكن / الفاتح", "Mode sombre / clair"))}">
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
         <a class="icon-action header-wishlist-action" href="/${loc}/wishlist"${activeNav === "wishlist" ? ' aria-current="page"' : ""} aria-label="${escapeHtml(t.nav.wishlist)}" title="${escapeHtml(t.nav.wishlist)}">
           ${ICONS.heart}
         </a>
@@ -926,6 +954,7 @@ export function renderStorefrontShell({
         </div>
         <div>
           <div class="footer-title">${escapeHtml(t.footer.collections)}</div>
+          <a href="/${loc}/boutique">${escapeHtml(pickText(loc, "بوتيك الورشة التفاعلي", "Showroom interactif"))}</a>
           <a href="/${loc}/abayas">${escapeHtml(t.nav.abayas)}</a>
           <a href="/${loc}/hijabs">${escapeHtml(t.nav.hijabs)}</a>
           <a href="/${loc}/story">${escapeHtml(t.nav.story)}</a>
@@ -951,6 +980,10 @@ export function renderStorefrontShell({
       </div>
     </div>
   </footer>
+  <a class="floating-wa-btn" href="${escapeHtml(waHref)}"${waTargetAttrs} data-whatsapp-fab aria-label="${escapeHtml(pickText(loc, "استشارة المقاسات والطلب عبر واتساب", "Conseil taille & commande WhatsApp"))}">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.3-1.65a11.88 11.88 0 0 0 5.76 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.85 9.85 0 0 1-1.52-5.25c0-5.46 4.44-9.9 9.91-9.9 2.65 0 5.14 1.03 7.01 2.91a9.85 9.85 0 0 1 2.9 7c0 5.47-4.44 9.87-9.91 9.87zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
+    <span class="floating-wa-label">${escapeHtml(pickText(loc, "استشارة المقاس", "Aide taille"))}</span>
+  </a>
   <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>`;
@@ -959,7 +992,7 @@ export function renderStorefrontShell({
 /**
  * 2. Homepage
  */
-export function renderHomepage({ locale = "ar", products = [], featuredCategories = [] } = {}) {
+export function renderHomepage({ locale = "ar", products = [], featuredCategories = [], copyOverrides = {}, railItems = [] } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
   const safeProducts = Array.isArray(products) ? products : [];
@@ -1050,14 +1083,21 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
 
   const heroCaptionHtml = `<div class="visual-caption">${escapeHtml(pickText(loc, "ورشة عفاف الأصلي · الجزائر · DZD", "Atelier AFAF EL ASLI · Algérie · DZD"))}</div>`;
 
+  const safeCopy = copyOverrides && typeof copyOverrides === "object" ? copyOverrides : {};
+  const heroEyebrow = (loc === "fr" ? safeCopy.heroEyebrowFr : safeCopy.heroEyebrowAr) || t.hero.eyebrow;
+  const heroHeadline = (loc === "fr" ? safeCopy.heroHeadlineFr : safeCopy.heroHeadlineAr) || t.hero.headline;
+  const heroSubtitle = (loc === "fr" ? safeCopy.heroSubtitleFr : safeCopy.heroSubtitleAr) || t.hero.subtitle;
+  const ctaAbayas = (loc === "fr" ? safeCopy.ctaAbayasFr : safeCopy.ctaAbayasAr) || t.hero.ctaAbayas;
+  const ctaHijabs = (loc === "fr" ? safeCopy.ctaHijabsFr : safeCopy.ctaHijabsAr) || t.hero.ctaHijabs;
+
   return `<section class="hero container">
     <div class="hero-copy" data-reveal>
-      <span class="eyebrow">${escapeHtml(t.hero.eyebrow)}</span>
-      <h1>${escapeHtml(t.hero.headline)}</h1>
-      <p>${escapeHtml(t.hero.subtitle)}</p>
+      <span class="eyebrow">${escapeHtml(heroEyebrow)}</span>
+      <h1>${escapeHtml(heroHeadline)}</h1>
+      <p>${escapeHtml(heroSubtitle)}</p>
       <div class="hero-cta-row">
-        <a class="button button-primary" href="/${loc}/abayas">${escapeHtml(t.hero.ctaAbayas)}</a>
-        <a class="button button-outline" href="/${loc}/hijabs">${escapeHtml(t.hero.ctaHijabs)}</a>
+        <a class="button button-primary" href="/${loc}/abayas">${escapeHtml(ctaAbayas)}</a>
+        <a class="button button-outline" href="/${loc}/hijabs">${escapeHtml(ctaHijabs)}</a>
       </div>
     </div>
     <div class="hero-visual hero-arch-stage" data-tilt-3d data-reveal aria-label="${escapeHtml(pickText(loc, "إطار عفاف الأصلي التحريري", "Cadre éditorial AFAF EL ASLI"))}">
@@ -1075,6 +1115,8 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
       </div>
     </div>
   </section>
+
+  ${Array.isArray(railItems) && railItems.length ? renderHomepageBoutiquePortal({ locale: loc, railItems }) : ""}
 
   <section class="brand-story-strip" aria-label="${escapeHtml(pickText(loc, "التزامات الورشة", "Engagements de l'atelier"))}">
     <div class="container story-strip-grid">
@@ -1136,6 +1178,8 @@ export function renderCatalogPage({
   categorySlug = "abayas",
   products = [],
   filters = {},
+  allCategoryProducts = [],
+  activeModel = "",
 } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
@@ -1258,6 +1302,130 @@ export function renderCatalogPage({
         "Parcourez les hijabs par couleur et matière disponibles à l'atelier.",
       );
 
+  // Abaya Models division bar & selected model details showcase
+  const modelSourceProducts = Array.isArray(allCategoryProducts) && allCategoryProducts.length > 0 ? allCategoryProducts : safeProducts;
+  const currentModel = String(activeModel || filters?.model || "").trim();
+  const modelGroupsMap = new Map();
+  if (isAbayas) {
+    for (const prod of modelSourceProducts) {
+      const mName = String(
+        prod.modelName ||
+          (Array.isArray(prod.variants) && prod.variants.find((v) => v?.attributes?.modelName)?.attributes?.modelName) ||
+          "",
+      ).trim();
+      if (!mName) continue;
+      const key = mName.toLowerCase();
+      if (!modelGroupsMap.has(key)) {
+        modelGroupsMap.set(key, { name: mName, products: [] });
+      }
+      modelGroupsMap.get(key).products.push(prod);
+    }
+  }
+  const modelGroups = [...modelGroupsMap.values()];
+
+  const modelsDivisionHtml =
+    isAbayas && modelGroups.length > 0
+      ? `<div class="models-division-bar" data-models-division>
+          <span class="models-division-label">${escapeHtml(pickText(loc, "موديلات العبايات", "Modèles d'abayas"))}</span>
+          <div class="models-pill-row">
+            <a class="model-pill${!currentModel ? " active" : ""}" href="/${loc}/abayas">${escapeHtml(pickText(loc, "جميع الموديلات", "Tous les modèles"))} <span class="model-pill-count">${modelSourceProducts.length}</span></a>
+            ${modelGroups
+              .map((mg) => {
+                const isSel = currentModel.toLowerCase() === mg.name.toLowerCase();
+                return `<a class="model-pill${isSel ? " active" : ""}" href="/${loc}/abayas?model=${encodeURIComponent(mg.name)}">${escapeHtml(mg.name)} <span class="model-pill-count">${mg.products.length}</span></a>`;
+              })
+              .join("")}
+          </div>
+        </div>`
+      : "";
+
+  let modelShowcaseHtml = "";
+  if (isAbayas && currentModel) {
+    const matchedGroup = modelGroupsMap.get(currentModel.toLowerCase());
+    const showcaseProducts = matchedGroup ? matchedGroup.products : safeProducts;
+    const colorMap = new Map();
+    const sizeSet = new Set();
+    let minPrice = Infinity;
+    let maxPrice = 0;
+
+    for (const prod of showcaseProducts) {
+      const baseP = Number(prod.basePriceCentimes ?? prod.priceCentimes ?? 0);
+      if (baseP > 0) {
+        if (baseP < minPrice) minPrice = baseP;
+        if (baseP > maxPrice) maxPrice = baseP;
+      }
+      const pVariants = Array.isArray(prod.variants) ? prod.variants : [];
+      for (const v of pVariants) {
+        const cName = String(v.colorName || v.color_name || "").trim();
+        const cHex = String(v.colorHex || v.color_hex || "#64283E").trim();
+        if (cName && !colorMap.has(cName.toLowerCase())) {
+          colorMap.set(cName.toLowerCase(), { name: cName, hex: cHex });
+        }
+        const sz = Number(v.abayaSize ?? v.abaya_size);
+        if (Number.isInteger(sz) && sz >= 40 && sz <= 52) {
+          sizeSet.add(sz);
+        }
+        const vp = Number(v.priceCentimes ?? v.price_centimes ?? 0);
+        if (vp > 0) {
+          if (vp < minPrice) minPrice = vp;
+          if (vp > maxPrice) maxPrice = vp;
+        }
+      }
+    }
+
+    const sortedSizes = [...sizeSet].sort((a, b) => a - b);
+    const colorsArr = [...colorMap.values()];
+    const priceRangeText =
+      Number.isFinite(minPrice) && maxPrice > 0
+        ? minPrice === maxPrice
+          ? safeFormatDzd(minPrice, loc)
+          : `${safeFormatDzd(minPrice, loc)} – ${safeFormatDzd(maxPrice, loc)}`
+        : "";
+
+    modelShowcaseHtml = `<section class="model-showcase-card" data-model-showcase="${escapeHtml(currentModel)}">
+      <div class="model-showcase-head">
+        <div>
+          <span class="eyebrow">${escapeHtml(pickText(loc, "تفاصيل الموديل المختار", "DÉTAILS DU MODÈLE"))}</span>
+          <h2>${escapeHtml(pickText(loc, `موديل: ${currentModel}`, `Modèle : ${currentModel}`))}</h2>
+          <p class="muted">${escapeHtml(
+            pickText(
+              loc,
+              `${showcaseProducts.length} قطعة متوفرة ضمن هذا الموديل${priceRangeText ? ` · السعر: ${priceRangeText}` : ""}`,
+              `${showcaseProducts.length} pièce(s) dans ce modèle${priceRangeText ? ` · Prix : ${priceRangeText}` : ""}`,
+            ),
+          )}</p>
+        </div>
+        <a class="button button-outline" href="/${loc}/abayas">${escapeHtml(pickText(loc, "عرض كل الموديلات", "Tous les modèles"))}</a>
+      </div>
+      <div class="model-showcase-meta">
+        <div class="model-meta-block">
+          <span class="model-meta-label">${escapeHtml(pickText(loc, "الألوان المتوفرة في هذا الموديل", "Couleurs disponibles"))}</span>
+          <div class="model-swatches-row">
+            ${
+              colorsArr.length > 0
+                ? colorsArr
+                    .map(
+                      (c) => `<span class="model-color-chip"><span class="model-color-dot" style="background:${escapeHtml(c.hex)}"></span>${escapeHtml(c.name)}</span>`,
+                    )
+                    .join("")
+                : `<span class="muted">${escapeHtml(pickText(loc, "حسب القطع المعروضة أدناه", "Selon les pièces ci-dessous"))}</span>`
+            }
+          </div>
+        </div>
+        <div class="model-meta-block">
+          <span class="model-meta-label">${escapeHtml(pickText(loc, "المقاسات المتوفرة (40–52)", "Tailles disponibles (40–52)"))}</span>
+          <div class="model-sizes-row">
+            ${
+              sortedSizes.length > 0
+                ? sortedSizes.map((sz) => `<span class="model-size-pill">${sz}</span>`).join("")
+                : `<span class="muted">${escapeHtml(pickText(loc, "40 – 52", "40 – 52"))}</span>`
+            }
+          </div>
+        </div>
+      </div>
+    </section>`;
+  }
+
   return `<section class="section" data-catalog-page="${safeCategory}">
     <div class="container">
       <nav class="breadcrumb" aria-label="${escapeHtml(pickText(loc, "مسار التنقل", "Fil d'Ariane"))}">
@@ -1276,6 +1444,9 @@ export function renderCatalogPage({
           pickText(loc, `${safeProducts.length} قطعة`, `${safeProducts.length} pièce(s)`),
         )}</span>
       </div>
+
+      ${modelsDivisionHtml}
+      ${modelShowcaseHtml}
 
       <div class="catalog-toolbar" data-catalog-filters>
         <div class="catalog-filter-groups">
@@ -1315,6 +1486,9 @@ export function renderProductDetailPage({
   stockByVariant = {},
   reviewsSummary = null,
   sizeAssistantStatus = null,
+  wilayas = [],
+  matchingHijabs = [],
+  copyOverrides = {},
 } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
@@ -1766,7 +1940,7 @@ export function renderProductDetailPage({
         </div>
 
         <div class="product-detail">
-          <span class="eyebrow">${escapeHtml(t.nav[categorySlug])}</span>
+          <span class="eyebrow">${escapeHtml(t.nav[categorySlug])}${product.modelName ? ` · ${escapeHtml(pickText(loc, `موديل ${product.modelName}`, `Modèle ${product.modelName}`))}` : ""}</span>
           <h1>${escapeHtml(name)}</h1>
           <div class="price" data-product-price data-variant-price>${escapeHtml(priceText)}</div>
 
@@ -1798,6 +1972,109 @@ export function renderProductDetailPage({
           <div data-pdp-feedback hidden></div>
           <p class="muted field-hint">${escapeHtml(t.cart.noReservationNote)}</p>
 
+          ${
+            anyInStock
+              ? `<section id="direct-cod-order" class="direct-cod-card" data-direct-cod-card>
+                  <div class="direct-cod-header">
+                    <div>
+                      <span class="eyebrow">${escapeHtml(pickText(loc, "طلب سريع بدون سلة", "COMMANDE EXPRESS SANS PANIER"))}</span>
+                      <h2>${escapeHtml(pickText(loc, "اطلبي الآن مباشرة", "Commander directement"))}</h2>
+                    </div>
+                    <span class="status-pill success">${escapeHtml(pickText(loc, "الدفع عند الاستلام", "Paiement à la livraison"))}</span>
+                  </div>
+                  <form class="direct-cod-form" data-direct-cod-form data-unit-price-centimes="${escapeHtml(String(Number.isSafeInteger(priceCentimes) ? priceCentimes : 0))}" novalidate>
+                    <div class="direct-cod-grid">
+                      <div class="form-group">
+                        <label for="direct-full-name">${escapeHtml(pickText(loc, "الاسم الكامل *", "Nom complet *"))}</label>
+                        <input id="direct-full-name" class="form-control" type="text" name="fullName" required autocomplete="name" placeholder="${escapeHtml(pickText(loc, "مثال: أمينة بن علي", "Ex : Amina Benali"))}">
+                      </div>
+                      <div class="form-group">
+                        <label for="direct-phone">${escapeHtml(pickText(loc, "رقم الهاتف *", "Téléphone *"))}</label>
+                        <input id="direct-phone" class="form-control" type="tel" name="phone" required autocomplete="tel" inputmode="tel" placeholder="05 / 06 / 07 ...">
+                      </div>
+                      <div class="form-group">
+                        <label for="direct-wilaya">${escapeHtml(pickText(loc, "الولاية (69 ولاية) *", "Wilaya (69 wilayas) *"))}</label>
+                        <select id="direct-wilaya" class="form-control" name="wilayaCode" required data-direct-wilaya>
+                          <option value="">${escapeHtml(pickText(loc, "اختاري الولاية...", "Choisir la wilaya..."))}</option>
+                          ${(Array.isArray(wilayas) ? wilayas : [])
+                            .map((w) => {
+                              const code = escapeHtml(String(w.code || "").padStart(2, "0"));
+                              const wLabel = loc === "fr" ? w.nameFr || w.nameAr : w.nameAr || w.nameFr;
+                              return `<option value="${code}">${code} — ${escapeHtml(wLabel)}</option>`;
+                            })
+                            .join("")}
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label for="direct-commune">${escapeHtml(pickText(loc, "البلدية *", "Commune *"))}</label>
+                        <select id="direct-commune" class="form-control" name="communeCode" required data-direct-commune disabled>
+                          <option value="">${escapeHtml(pickText(loc, "اختاري الولاية أولاً", "Choisissez d'abord la wilaya"))}</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="direct-delivery-modes" role="radiogroup" aria-label="${escapeHtml(pickText(loc, "طريقة التوصيل", "Mode de livraison"))}">
+                      <label class="delivery-mode-pill">
+                        <input type="radio" name="deliveryMode" value="HOME" checked data-direct-delivery-mode>
+                        <span>${escapeHtml(pickText(loc, "التوصيل إلى المنزل", "Livraison à domicile"))}</span>
+                        <strong data-direct-home-fee>—</strong>
+                      </label>
+                      <label class="delivery-mode-pill">
+                        <input type="radio" name="deliveryMode" value="STOP_DESK" data-direct-delivery-mode>
+                        <span>${escapeHtml(pickText(loc, "مكتب الاستلام (Stop Desk)", "Bureau Stop Desk"))}</span>
+                        <strong data-direct-desk-fee>—</strong>
+                      </label>
+                    </div>
+
+                    <div class="direct-cod-grid direct-cod-grid--compact">
+                      <div class="form-group">
+                        <label for="direct-address">${escapeHtml(pickText(loc, "العنوان (اختياري لمكتب الاستلام)", "Adresse (facultative en Stop Desk)"))}</label>
+                        <input id="direct-address" class="form-control" type="text" name="addressLine" autocomplete="street-address" placeholder="${escapeHtml(pickText(loc, "الحي، الشارع، رقم العمارة...", "Quartier, rue..."))}">
+                      </div>
+                      <div class="form-group">
+                        <label for="direct-qty">${escapeHtml(pickText(loc, "الكمية", "Quantité"))}</label>
+                        <select id="direct-qty" class="form-control" name="quantity" data-direct-qty>
+                          <option value="1" selected>1</option>
+                          <option value="2">2</option>
+                          <option value="3">3</option>
+                          <option value="4">4</option>
+                          <option value="5">5</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="direct-cod-summary">
+                      <div class="direct-summary-row">
+                        <span>${escapeHtml(pickText(loc, "سعر القطعة", "Sous-total"))}</span>
+                        <strong data-direct-subtotal>${escapeHtml(priceText)}</strong>
+                      </div>
+                      <div class="direct-summary-row">
+                        <span>${escapeHtml(pickText(loc, "سعر التوصيل", "Livraison"))}</span>
+                        <strong data-direct-delivery>${escapeHtml(pickText(loc, "اختاري الولاية", "Choisir wilaya"))}</strong>
+                      </div>
+                      <div class="direct-summary-row direct-summary-row--total">
+                        <span>${escapeHtml(pickText(loc, "المجموع عند الاستلام", "Total à la livraison"))}</span>
+                        <strong data-direct-total>${escapeHtml(priceText)}</strong>
+                      </div>
+                    </div>
+
+                    <button type="submit" class="button button-primary direct-cod-submit-btn" data-direct-submit>
+                      ${ICONS.check}
+                      <span>${escapeHtml(pickText(loc, "تأكيد الطلب السريع — الدفع عند الاستلام", "Confirmer la commande — Paiement à la livraison"))}</span>
+                    </button>
+
+                    <div class="direct-trust-pills" aria-label="${escapeHtml(pickText(loc, "ضمانات الطلب", "Garanties"))}">
+                      <span class="trust-mini-pill">${ICONS.shield} ${escapeHtml(pickText(loc, "الدفع عند الاستلام", "Paiement à la livraison"))}</span>
+                      <span class="trust-mini-pill">${ICONS.check} ${escapeHtml(pickText(loc, "معاينة قبل الدفع", "Vérification à réception"))}</span>
+                      <span class="trust-mini-pill">${ICONS.truck} ${escapeHtml(pickText(loc, "توصيل 69 ولاية", "Livraison 69 wilayas"))}</span>
+                    </div>
+
+                    <div class="direct-cod-result" data-direct-result hidden></div>
+                  </form>
+                </section>`
+              : ""
+          }
+
           ${renderCodTrustStrip(loc, t)}
 
           <div class="surface-card delivery-info-box">
@@ -1825,6 +2102,21 @@ export function renderProductDetailPage({
         </div>
       </div>
 
+      ${
+        isAbaya && Array.isArray(matchingHijabs) && matchingHijabs.length > 0
+          ? `<section class="section complete-look-section" data-complete-look aria-label="${escapeHtml(pickText(loc, "أكملي إطلالتك بحجابات متناسقة", "Complétez votre tenue"))}">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">${escapeHtml(pickText(loc, "تنسيق الورشة", "ASSORTIMENT ATELIER"))}</span>
+                  <h2>${escapeHtml(pickText(loc, "أكملي إطلالتك بحجاب متناسق", "Complétez votre tenue"))}</h2>
+                </div>
+                <a class="size-guide-link" href="/${loc}/hijabs">${escapeHtml(pickText(loc, "عرض كل الحجابات", "Voir tous les hijabs"))}</a>
+              </div>
+              <div class="product-grid">${matchingHijabs.map((h) => renderProductCard(h, loc)).join("")}</div>
+            </section>`
+          : ""
+      }
+
       <section class="section reviews-section" aria-label="${escapeHtml(pickText(loc, "تقييمات العميلات", "Avis clients vérifiés"))}">
         <div class="section-heading">
           <div>
@@ -1845,11 +2137,11 @@ export function renderProductDetailPage({
           <span class="pdp-sticky-price pdp-sticky-bar-price" data-sticky-price data-variant-price>${escapeHtml(priceText)}</span>
         </div>
         <div class="pdp-sticky-bar-actions">
-          <button type="button" class="button button-primary pdp-sticky-cta" data-add-to-cart data-product-id="${escapeHtml(String(productId))}" data-variant-id="${escapeHtml(String(defaultVariantId))}"${!anyInStock ? " disabled" : ""}>
-            ${ICONS.bag}
+          <button type="button" class="button button-primary pdp-sticky-cta" data-scroll-direct-order${!anyInStock ? " disabled" : ""}>
+            ${ICONS.check}
             <span>${escapeHtml(
               anyInStock
-                ? pickText(loc, "إضافة إلى السلة", "Ajouter au panier")
+                ? pickText(loc, "اطلبي الآن", "Commander")
                 : pickText(loc, "نفد المخزون", "Indisponible"),
             )}</span>
           </button>

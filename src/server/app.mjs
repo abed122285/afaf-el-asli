@@ -1,3 +1,4 @@
+import { VERIFIED_ALGERIA_WILAYAS } from "../lib/geo/algeria.mjs";
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -56,6 +57,8 @@ import {
   renderCustomerAuthPage,
   renderCustomerAccountPage,
 } from "./views/storefront-views.mjs";
+import { BOUTIQUE_RAIL_ASSETS, resolveBoutiqueRailItems } from "../lib/catalog/boutique-defaults.mjs";
+import { renderBoutiquePage } from "./views/boutique-view.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, "..", "..");
@@ -86,6 +89,10 @@ const ATELIER_V2_CSS = readFileSync(
 );
 const ATELIER_CLIENT_JS = readFileSync(
   join(PROJECT_ROOT, "public", "assets", "atelier-client.js"),
+  "utf8",
+);
+const BOUTIQUE_CLIENT_JS = readFileSync(
+  join(PROJECT_ROOT, "public", "assets", "boutique-client.js"),
   "utf8",
 );
 const LOGO_BYTES = readFileSync(LOGO_PATH);
@@ -416,6 +423,28 @@ export function createRequestHandler({
   );
   const customersById = new Map(Array.from(customerMap.values()).map((c) => [c.id, c]));
 
+  let _cachedStorefrontCopy = { ts: 0, buster: 0, data: {} };
+  async function loadStorefrontCopy() {
+    const now = Date.now();
+    const buster = Number(globalThis.__afafCopyCacheBuster || 0);
+    if (now - _cachedStorefrontCopy.ts < 20000 && _cachedStorefrontCopy.buster === buster) {
+      return _cachedStorefrontCopy.data;
+    }
+    try {
+      const res = await dbEngine.run("cms_list_admin");
+      const row = (res?.pages || []).find((p) => p.slug === "storefront-copy");
+      const rawBody = row && (row.body_markdown || row.bodyMarkdown || row.body_ar);
+      let parsed = {};
+      if (rawBody) {
+        try { parsed = JSON.parse(rawBody); } catch { parsed = {}; }
+      }
+      _cachedStorefrontCopy = { ts: now, buster, data: parsed };
+      return parsed;
+    } catch {
+      return _cachedStorefrontCopy.data || {};
+    }
+  }
+
   const statelessBridge = createStatelessBridge({
     dbEngine,
     catalogRepository,
@@ -520,6 +549,22 @@ export function createRequestHandler({
       res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
       res.end(ATELIER_CLIENT_JS);
       return;
+    }
+    if (req.method === "GET" && pathname === "/assets/boutique-client.js") {
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
+      res.end(BOUTIQUE_CLIENT_JS);
+      return;
+    }
+    if ((req.method === "GET" || req.method === "HEAD") && pathname.startsWith("/assets/boutique/")) {
+      const fileName = pathname.slice("/assets/boutique/".length);
+      if (BOUTIQUE_RAIL_ASSETS.allowlist.includes(fileName)) {
+        const assetPath = join(PROJECT_ROOT, "public", "assets", "boutique", fileName);
+        if (existsSync(assetPath)) {
+          res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400, immutable" });
+          res.end(req.method === "HEAD" ? "" : readFileSync(assetPath));
+          return;
+        }
+      }
     }
     if ((req.method === "GET" || req.method === "HEAD") && pathname.startsWith("/assets/vendor/")) {
       const VENDOR_ALLOWLIST = Object.freeze({
@@ -1249,6 +1294,13 @@ export function createRequestHandler({
       }
       try {
         const body = await readJsonBody(req);
+        const cleanModelName = typeof body?.modelName === "string" ? body.modelName.trim().slice(0, 80) : "";
+        if (cleanModelName && Array.isArray(body?.variants)) {
+          body.variants = body.variants.map((v) => ({
+            ...v,
+            attributes: { ...(v?.attributes && typeof v.attributes === "object" ? v.attributes : {}), modelName: cleanModelName },
+          }));
+        }
         const created = catalogRepository.createProduct(body, { actorStaffId: actor.sub });
         if (statelessBridge.enabled) {
           await statelessBridge.syncProduct(created);
@@ -1259,7 +1311,7 @@ export function createRequestHandler({
           await dbEngine.run("sync_catalog_item", { product: created });
         }
         res.writeHead(201, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, id: created.id, slug: created.slug }));
+        res.end(JSON.stringify({ ok: true, id: created.id, slug: created.slug, modelName: created.modelName || "", product: created }));
       } catch (err) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message }));
@@ -1456,6 +1508,11 @@ export function createRequestHandler({
           : Array.isArray(rawProduct.media)
             ? rawProduct.media
             : [];
+      const copyOverrides = await loadStorefrontCopy();
+      const matchingHijabs =
+        detail.categorySlug === "abayas"
+          ? catalogRepository.query({ category: "hijabs" }).items.slice(0, 4)
+          : [];
       const bodyHtml = renderProductDetailPage({
         locale: loc,
         product: { ...rawProduct, ...detail, media: mergedMedia },
@@ -1463,6 +1520,9 @@ export function createRequestHandler({
         stockByVariant,
         reviewsSummary: null,
         sizeAssistantStatus: detail.sizeAssistant,
+        wilayas: VERIFIED_ALGERIA_WILAYAS,
+        matchingHijabs,
+        copyOverrides,
       });
       const isAnonPdp = !customer && !cookies.afaf_guest_cart && !cookies.afaf_guest_wishlist && !cookies.afaf_staff_session;
       res.writeHead(
@@ -1486,6 +1546,8 @@ export function createRequestHandler({
           ogImage: mergedMedia[0]?.url || mergedMedia[0]?.storageKey || "",
           csrfToken: pageCsrf,
           customer,
+          copyOverrides,
+          whatsappProductTitle: detail.name,
           bodyHtml,
         }),
       );
@@ -1493,7 +1555,7 @@ export function createRequestHandler({
     }
 
     const sectionMatch = pathname.match(
-      /^\/(ar|fr)(?:\/(abayas|hijabs|search|cart|wishlist|track|tracking|account|account\/(?:login|register|forgot-password|orders|addresses)|story|contact|faq|legal|policies\/(?:terms|privacy|delivery|returns)))?\/?$/,
+      /^\/(ar|fr)(?:\/(boutique|abayas|hijabs|search|cart|wishlist|track|tracking|account|account\/(?:login|register|forgot-password|orders|addresses)|story|contact|faq|legal|policies\/(?:terms|privacy|delivery|returns)))?\/?$/,
     );
     if (req.method === "GET" && sectionMatch) {
       const loc = sectionMatch[1];
@@ -1520,6 +1582,36 @@ export function createRequestHandler({
       });
       const cartCount = (cartViewForBadge.items || []).reduce((acc, i) => acc + Number(i.quantity || 0), 0);
 
+      if (section === "boutique") {
+        const railItems = resolveBoutiqueRailItems(catalogRepository.listAll(), loc);
+        const isAnonBoutique =
+          !customer &&
+          !cookies.afaf_guest_cart &&
+          !cookies.afaf_guest_wishlist &&
+          !cookies.afaf_staff_session;
+        res.writeHead(
+          200,
+          isAnonBoutique
+            ? {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+                Vary: "Accept-Encoding, Cookie",
+              }
+            : { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" },
+        );
+        res.end(
+          renderBoutiquePage({
+            locale: loc,
+            railItems,
+            csrfToken: pageCsrf,
+            cartCount,
+            wilayas: VERIFIED_ALGERIA_WILAYAS,
+          }),
+        );
+        return;
+      }
+
+      const copyOverrides = await loadStorefrontCopy();
       let bodyHtml = "";
       if (section === "cart") {
         bodyHtml = renderCartPage({ locale: loc, cart: cartViewForBadge });
@@ -1531,12 +1623,15 @@ export function createRequestHandler({
         });
         bodyHtml = renderWishlistPage({ locale: loc, wishlist: wlView });
       } else if (section === "abayas" || section === "hijabs") {
+        const activeModel = String(url.searchParams.get("model") || "").trim();
         const filters = {
           color: url.searchParams.get("color") || null,
           size: url.searchParams.get("size") || null,
+          model: activeModel || null,
           inStockOnly: url.searchParams.get("inStock") === "true",
           sort: url.searchParams.get("sort") || "relevance",
         };
+        const allCatResult = catalogRepository.query({ category: section });
         const result = catalogRepository.query({
           category: section,
           color: filters.color,
@@ -1544,7 +1639,29 @@ export function createRequestHandler({
           inStockOnly: filters.inStockOnly,
           sort: filters.sort,
         });
-        bodyHtml = renderCatalogPage({ locale: loc, categorySlug: section, products: result.items, filters });
+        const filteredItems = activeModel
+          ? result.items.filter((item) => {
+              const prod = catalogRepository.products.get(item.id);
+              const mName = String(prod?.modelName || item.modelName || "").trim();
+              return mName.toLowerCase() === activeModel.toLowerCase();
+            })
+          : result.items;
+        const enrichedAll = allCatResult.items.map((item) => {
+          const prod = catalogRepository.products.get(item.id);
+          return { ...item, modelName: prod?.modelName || "", variants: prod?.variants || [] };
+        });
+        const enrichedItems = filteredItems.map((item) => {
+          const prod = catalogRepository.products.get(item.id);
+          return { ...item, modelName: prod?.modelName || "", variants: prod?.variants || [] };
+        });
+        bodyHtml = renderCatalogPage({
+          locale: loc,
+          categorySlug: section,
+          products: enrichedItems,
+          allCategoryProducts: enrichedAll,
+          activeModel,
+          filters,
+        });
       } else if (section === "search") {
         const q = url.searchParams.get("q") || "";
         const result = catalogRepository.query({ query: q });
@@ -1560,7 +1677,8 @@ export function createRequestHandler({
         bodyHtml = renderCustomerAccountPage({ locale: loc, customer, orders: [], addresses: [], activeTab });
       } else if (section === "home") {
         const featured = catalogRepository.query({}).items.slice(0, 8);
-        bodyHtml = renderHomepage({ locale: loc, products: featured });
+        const railItems = resolveBoutiqueRailItems(catalogRepository.listAll(), loc);
+        bodyHtml = renderHomepage({ locale: loc, products: featured, copyOverrides, railItems });
       } else {
         bodyHtml = `
           <section class="afa-container" style="padding-block:48px">
@@ -1632,6 +1750,7 @@ export function createRequestHandler({
           csrfToken: pageCsrf,
           customer,
           cartCount,
+          copyOverrides,
           bodyHtml,
         }),
       );

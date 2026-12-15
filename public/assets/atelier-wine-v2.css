@@ -3158,3 +3158,318 @@ body.is-modal-open {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   Noir Atelier Dark Mode Overrides (Storefront + Admin Console — v9)
+   ========================================================================== */
+html[data-theme="dark"] {
+  --afa-bordeaux: #A84B6B;
+  --afa-bordeaux-hover: #BF5D7F;
+  --afa-bordeaux-dark: #7D304B;
+  --afa-bordeaux-soft: #2D1B22;
+  --afa-porcelain: #120E0F;
+  --afa-ivory: #1B1517;
+  --afa-surface: #1B1517;
+  --afa-surface-alt: #241C1F;
+  --afa-porcelain-tint: #2A2124;
+  --afa-border: #382D30;
+  --afa-border-strong: #514246;
+  --afa-espresso: #F4EEE7;
+  --afa-ink-secondary: #CBBDB4;
+  --afa-gold: #D9B577;
+  --afa-gold-accessible: #E4C48B;
+  --afa-champagne: #4B3B2B;
+  color-scheme: dark;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .atelier-body,
+html[data-theme="dark"] .aw-admin-body {
+  background: #120E0F;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .site-header {
+  background: rgba(18, 14, 15, 0.92);
+  border-bottom-color: #382D30;
+}
+html[data-theme="dark"] .site-footer {
+  background: #0D090A;
+  border-top: 1px solid #382D30;
+  color: #D9CEC6;
+}
+html[data-theme="dark"] .surface-card,
+html[data-theme="dark"] .product-card,
+html[data-theme="dark"] .category-tile,
+html[data-theme="dark"] .review-card,
+html[data-theme="dark"] .story-pillar,
+html[data-theme="dark"] .direct-cod-card,
+html[data-theme="dark"] .model-showcase-card,
+html[data-theme="dark"] .models-division-bar,
+html[data-theme="dark"] .pdp-sticky-bar,
+html[data-theme="dark"] .modal-card,
+html[data-theme="dark"] .size-guide-dialog {
+  background: #1B1517;
+  border-color: #382D30;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .brand-story-strip {
+  background: #171214;
+  border-block-color: #382D30;
+}
+html[data-theme="dark"] .header-search-input,
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #241C1F;
+  border-color: #4A3C40;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #9D8D85;
+}
+html[data-theme="dark"] .button-outline,
+html[data-theme="dark"] .button-soft,
+html[data-theme="dark"] .icon-action,
+html[data-theme="dark"] .filter-chip,
+html[data-theme="dark"] .size-chip,
+html[data-theme="dark"] .model-pill {
+  background: #241C1F;
+  border-color: #4A3C40;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .button-primary,
+html[data-theme="dark"] .filter-chip.active,
+html[data-theme="dark"] .model-pill.active {
+  background: #8E3755;
+  border-color: #A84B6B;
+  color: #FFFCF8;
+}
+html[data-theme="dark"] .primary-nav a,
+html[data-theme="dark"] .brand-name-primary {
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .brand-name-secondary,
+html[data-theme="dark"] .muted {
+  color: #B8A89E;
+}
+html[data-theme="dark"] .hero-cod-pill,
+html[data-theme="dark"] .hero-stamp {
+  background: rgba(27, 21, 23, 0.92);
+  border-color: #514246;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .search-suggestions {
+  background: #1B1517;
+  border-color: #4A3C40;
+}
+/* Admin Dark Mode */
+html[data-theme="dark"] .aw-sidebar,
+html[data-theme="dark"] .aw-topbar,
+html[data-theme="dark"] .aw-card,
+html[data-theme="dark"] .aw-drawer-panel {
+  background: #1B1517;
+  border-color: #382D30;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .aw-table th {
+  background: #241C1F;
+  color: #D9B577;
+  border-bottom-color: #382D30;
+}
+html[data-theme="dark"] .aw-table td {
+  border-bottom-color: #2E2427;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .aw-nav-link {
+  color: #D8CCC4;
+}
+html[data-theme="dark"] .aw-nav-link.is-active,
+html[data-theme="dark"] .aw-nav-link:hover {
+  background: #2D1B22;
+  color: #FFFCF8;
+}
+html[data-theme="dark"] .aw-input,
+html[data-theme="dark"] .aw-select,
+html[data-theme="dark"] .aw-textarea {
+  background: #241C1F;
+  border-color: #4A3C40;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .aw-btn--soft,
+html[data-theme="dark"] .aw-btn--ghost {
+  background: #241C1F;
+  border-color: #4A3C40;
+  color: #F4EEE7;
+}
+html[data-theme="dark"] .aw-muted,
+html[data-theme="dark"] .aw-cell-secondary,
+html[data-theme="dark"] .aw-topbar-subtitle {
+  color: #B8A89E;
+}
+/* Theme toggle icon visibility */
+.theme-toggle-btn .theme-icon-sun { display: none; }
+.theme-toggle-btn .theme-icon-moon { display: inline-block; }
+html[data-theme="dark"] .theme-toggle-btn .theme-icon-sun { display: inline-block; color: #E4C48B; }
+html[data-theme="dark"] .theme-toggle-btn .theme-icon-moon { display: none; }
+
+/* ==========================================================================
+   AFAF EL ASLI — Framed Homepage Boutique Showcase Portal (#boutique-portal)
+   ========================================================================== */
+.boutique-portal-section {
+  padding-block: clamp(18px, 3vw, 40px) clamp(26px, 4vw, 52px);
+}
+.bp-wrap {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 28px;
+  padding: 9px;
+  background: linear-gradient(135deg, rgba(197, 154, 75, 0.56), rgba(90, 24, 48, 0.22), rgba(197, 154, 75, 0.44));
+  box-shadow: 0 28px 66px rgba(42, 16, 25, 0.14);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateZ(0);
+}
+.bp-wrap:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 36px 84px rgba(42, 16, 25, 0.2);
+}
+.bp-wrap:focus-visible {
+  outline: 3px solid var(--gold, #c59a4b);
+  outline-offset: 4px;
+}
+.bp-frame {
+  position: relative;
+  border-radius: 21px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: #eae0d5;
+}
+.bp-scene {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.bp-wrap:hover .bp-scene {
+  transform: scale(1.03);
+}
+.bp-room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.bp-abayas {
+  position: absolute;
+  left: 33.4%;
+  top: 39%;
+  width: 47.4%;
+  height: 55.6%;
+  pointer-events: none;
+}
+.bp-abaya {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  transform: translateX(-50%);
+  transform-origin: 50% 0%;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bp-abaya img {
+  height: 100%;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 6px 10px rgba(42, 16, 25, 0.2));
+}
+.bp-wrap:hover .bp-abaya:nth-child(odd) {
+  transform: translateX(-50%) rotate(-1.3deg);
+}
+.bp-wrap:hover .bp-abaya:nth-child(even) {
+  transform: translateX(-50%) rotate(1.3deg);
+}
+.bp-bag {
+  position: absolute;
+  left: 11.4%;
+  bottom: 0;
+  width: 14.2%;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 18px rgba(42, 16, 25, 0.26));
+}
+.bp-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(500px circle at var(--mx, 50%) var(--my, 50%), rgba(232, 201, 136, 0.24), transparent 60%);
+  transition: opacity 0.4s;
+}
+.bp-wrap:hover .bp-sheen {
+  opacity: 1;
+}
+.bp-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: clamp(14px, 2.4vw, 28px);
+  background: linear-gradient(180deg, rgba(24, 6, 12, 0) 60%, rgba(24, 6, 12, 0.44) 100%);
+}
+.bp-enter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 26px;
+  border-radius: 999px;
+  background: #c59a4b;
+  color: #1f0a11;
+  font-weight: 800;
+  font-size: clamp(13.5px, 1.4vw, 15.5px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s;
+}
+.bp-wrap:hover .bp-enter-btn {
+  background: #e8c988;
+  transform: translateY(-2px);
+}
+.bp-arrow {
+  display: inline-block;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bp-wrap:hover .bp-arrow {
+  transform: translateX(-4px);
+}
+html[dir="ltr"] .bp-wrap:hover .bp-arrow {
+  transform: translateX(4px);
+}
+html[data-theme="dark"] .bp-wrap {
+  background: linear-gradient(135deg, rgba(212, 169, 90, 0.42), rgba(143, 45, 80, 0.28), rgba(212, 169, 90, 0.32));
+  box-shadow: 0 28px 66px rgba(0, 0, 0, 0.48);
+}
+html[data-theme="dark"] .bp-frame {
+  background: #23181b;
+}
+@media (max-width: 760px) {
+  .boutique-portal-section {
+    padding-block: 14px 24px;
+  }
+  .bp-wrap {
+    border-radius: 22px;
+    padding: 6px;
+  }
+  .bp-frame {
+    aspect-ratio: 16 / 10;
+    border-radius: 17px;
+  }
+  .bp-overlay {
+    padding: 12px;
+  }
+  .bp-enter-btn {
+    padding: 10px 18px;
+    font-size: 13px;
+  }
+}
