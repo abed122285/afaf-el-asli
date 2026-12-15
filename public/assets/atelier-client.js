@@ -1623,9 +1623,10 @@
           var basePriceCentimes = Math.round(priceDzd * 100);
           var slug = slugifyAscii(nameFr);
           var colorCode = slugifyAscii(colorNameFr).split("-")[0] || "noir";
-          var skuPrefix = ("AFAF-" + (categorySlug === "hijabs" ? "HIJ-" : "ABY-") + slug.slice(0, 12))
-            .toUpperCase()
-            .replace(/[^A-Z0-9-]/g, "");
+          var uniqueTag = Math.random().toString(36).slice(2, 6).toUpperCase();
+          var colorTag = colorCode.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, "") || "CLR";
+          var nameTag = slug.replace(/-[a-z0-9]{4}$/, "").slice(0, 10).toUpperCase().replace(/[^A-Z0-9-]/g, "").replace(/-+$/, "") || "ITEM";
+          var skuPrefix = "AFAF-" + (categorySlug === "hijabs" ? "HIJ-" : "ABY-") + nameTag + "-" + colorTag + "-" + uniqueTag;
           var variants = [];
           var selectedSizes = [];
 

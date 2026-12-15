@@ -994,7 +994,7 @@ export function renderAdminLoginPage({ locale = "ar", csrfToken = "" } = {}) {
   <title>${escapeHtml(t(loc, "تسجيل دخول الإدارة — عفاف الأصلي", "Connexion Administration — AFAF EL ASLI"))}</title>
   <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=4" defer></script>
+  <script src="/assets/atelier-client.js?v=5" defer></script>
 </head>
 <body class="aw-body aw-admin-login-page">
   <main class="aw-login-shell" aria-label="${escapeHtml(t(loc, "بوابة الإدارة", "Portail d'administration"))}">
@@ -1150,7 +1150,7 @@ export function renderAdminShell({
   <title>${escapeHtml(resolvedTitle)} — AFAF EL ASLI</title>
   <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=4" defer></script>
+  <script src="/assets/atelier-client.js?v=5" defer></script>
 </head>
 <body class="aw-body aw-admin-body">
   <a class="aw-skip-link" href="#admin-main-content">${escapeHtml(t(loc, "تخطي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
