@@ -2,7 +2,13 @@ import { createHash, randomBytes } from "node:crypto";
 import { assertPermission, PERMISSIONS } from "../security/rbac.mjs";
 import { generatePublicOrderReference } from "../security/session.mjs";
 import { resolveLocale } from "../i18n/index.mjs";
-import { normalizeAlgerianPhone, VERIFIED_ALGERIA_WILAYAS } from "../geo/algeria.mjs";
+import {
+  normalizeAlgerianPhone,
+  VERIFIED_ALGERIA_WILAYAS,
+  VERIFIED_WILAYA_CHIEF_COMMUNES,
+  DEFAULT_COD_PROVIDER,
+  DEFAULT_COD_DELIVERY_ZONES,
+} from "../geo/algeria.mjs";
 
 export class CheckoutError extends Error {
   constructor(code, message, statusCode = 400, details = {}) {
@@ -36,9 +42,33 @@ export class CheckoutOrderService {
   async ensureInitialized() {
     if (this._initialized) return;
     await this.db.init();
-    await this.db.run("import_geo", { wilayas: VERIFIED_ALGERIA_WILAYAS, communes: [] });
+    await this.db.run("import_geo", {
+      wilayas: VERIFIED_ALGERIA_WILAYAS,
+      communes: VERIFIED_WILAYA_CHIEF_COMMUNES,
+    });
     await this.syncCatalogToDb();
+    const isTestEnv = String(process.env.NODE_ENV || "").toLowerCase() === "test";
+    const isPostgres = String(process.env.DATABASE_URL || "").startsWith("postgres");
+    if (!isTestEnv && isPostgres) {
+      await this.ensureDefaultCodDeliveryZones();
+    }
     this._initialized = true;
+  }
+
+  async ensureDefaultCodDeliveryZones() {
+    try {
+      const sample = await this.db.run("delivery_quote", { wilayaCode: "16", communeCode: "1601" });
+      if (sample && Array.isArray(sample.options) && sample.options.length > 0) {
+        return { seeded: false, reason: "already_configured" };
+      }
+      const res = await this.db.run("delivery_upsert", {
+        provider: DEFAULT_COD_PROVIDER,
+        zones: DEFAULT_COD_DELIVERY_ZONES,
+      });
+      return { seeded: true, zonesUpserted: res?.zonesUpserted || DEFAULT_COD_DELIVERY_ZONES.length };
+    } catch {
+      return { seeded: false, reason: "skipped" };
+    }
   }
 
   async syncCatalogToDb() {

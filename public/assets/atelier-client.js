@@ -510,6 +510,13 @@
             }
             var totalQty = (res.data && (res.data.itemCount || res.data.totalQuantity)) || null;
             updateCartBadges(totalQty);
+            if (typeof window.__afafTrack === "function") {
+              window.__afafTrack("add_to_cart", {
+                variantId: variantId,
+                quantity: quantity,
+                currency: "DZD",
+              });
+            }
             setFeedback(feedback, "success", msg(locale, "تمت إضافة القطعة إلى السلة.", "Article ajouté au panier."));
           })
           .finally(function () {
@@ -670,6 +677,13 @@
             }
             var totalQty = (res.data && (res.data.itemCount || res.data.totalQuantity)) || null;
             updateCartBadges(totalQty);
+            if (typeof window.__afafTrack === "function") {
+              window.__afafTrack("add_to_cart", {
+                variantId: variantId,
+                quantity: 1,
+                currency: "DZD",
+              });
+            }
             showToast("success", msg(locale, "تمت الإضافة إلى السلة.", "Ajouté au panier."));
           })
           .finally(function () {
@@ -834,6 +848,12 @@
           communeSelect.appendChild(opt);
         }
         communeSelect.disabled = false;
+        if (communes.length > 0 && !communeSelect.value) {
+          communeSelect.value = communes[0].code || communes[0].communeCode || communes[0].id || "";
+          if (communeSelect.value) {
+            loadDeliveryQuote();
+          }
+        }
       });
     }
 
@@ -857,7 +877,26 @@
           return;
         }
         var quotes = res.data.quotes || res.data.options || [];
-        var selectedFee = res.data.feeDzd != null ? Number(res.data.feeDzd) : (quotes[0] && Number(quotes[0].feeDzd || quotes[0].priceDzd)) || 0;
+        var checkedService = form.querySelector('input[name="deliveryServiceType"]:checked');
+        var serviceSelect = form.querySelector('select[name="deliveryServiceType"]');
+        var desiredService = (checkedService && checkedService.value) || (serviceSelect && serviceSelect.value) || "HOME";
+        var matchedQuote = quotes[0] || null;
+        for (var qi = 0; qi < quotes.length; qi += 1) {
+          if (quotes[qi] && quotes[qi].serviceType === desiredService) {
+            matchedQuote = quotes[qi];
+            break;
+          }
+        }
+        var selectedFee =
+          res.data.feeDzd != null
+            ? Number(res.data.feeDzd)
+            : matchedQuote
+              ? matchedQuote.feeDzd != null
+                ? Number(matchedQuote.feeDzd)
+                : matchedQuote.priceDzd != null
+                  ? Number(matchedQuote.priceDzd)
+                  : Math.round(Number(matchedQuote.feeCentimes || 0) / 100)
+              : 0;
 
         if (feeOutput) {
           feeOutput.textContent = String(selectedFee) + " DZD";
@@ -924,6 +963,15 @@
           if (!res.ok) {
             setFeedback(feedback, "error", formatErrorMessage(res, locale, "تعذر إتمام الطلب. يرجى التحقق من البيانات.", "Impossible de valider la commande."));
             return;
+          }
+          if (typeof window.__afafTrack === "function") {
+            var ord = (res.data && (res.data.order || res.data)) || {};
+            var totalCentimes = Number(ord.grandTotalCentimes || ord.totalCentimes || 0);
+            window.__afafTrack("purchase", {
+              transactionId: ord.orderNumber || ord.id || "",
+              value: totalCentimes > 0 ? Math.round(totalCentimes / 100) : undefined,
+              currency: "DZD",
+            });
           }
           setFeedback(
             feedback,
@@ -2821,5 +2869,162 @@
     document.addEventListener("DOMContentLoaded", boot, { once: true });
   } else {
     boot();
+  }
+})();
+
+
+/* ==========================================================================
+   Storefront Analytics: Google Analytics 4 (GA4) + Meta Pixel (CSP-Safe)
+   Reads <meta name="afaf-ga4-id"> and <meta name="afaf-meta-pixel-id">
+   ========================================================================== */
+(function initStorefrontAnalytics() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+
+  function readMeta(name) {
+    var el = document.querySelector('meta[name="' + name + '"]');
+    return el ? String(el.getAttribute("content") || "").trim() : "";
+  }
+
+  function parseDzdFromText(text) {
+    if (!text) return undefined;
+    var cleaned = String(text).replace(/[^0-9.,]/g, "").replace(/,/g, "");
+    var num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 ? num : undefined;
+  }
+
+  var ga4Id = readMeta("afaf-ga4-id");
+  var pixelId = readMeta("afaf-meta-pixel-id");
+  var hasGa4 = /^G-[A-Z0-9]{4,20}$/.test(ga4Id);
+  var hasPixel = /^[0-9]{6,22}$/.test(pixelId);
+
+  if (hasGa4) {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function gtag() {
+      window.dataLayer.push(arguments);
+    };
+    window.gtag("js", new Date());
+    window.gtag("config", ga4Id, {
+      anonymize_ip: true,
+      page_path: window.location.pathname,
+    });
+    var gaScript = document.createElement("script");
+    gaScript.async = true;
+    gaScript.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(ga4Id);
+    document.head.appendChild(gaScript);
+  }
+
+  if (hasPixel) {
+    if (!window.fbq) {
+      var fbqFn = function () {
+        if (fbqFn.callMethod) {
+          fbqFn.callMethod.apply(fbqFn, arguments);
+        } else {
+          fbqFn.queue.push(arguments);
+        }
+      };
+      if (!window._fbq) window._fbq = fbqFn;
+      fbqFn.push = fbqFn;
+      fbqFn.loaded = true;
+      fbqFn.version = "2.0";
+      fbqFn.queue = [];
+      window.fbq = fbqFn;
+    }
+    var fbScript = document.createElement("script");
+    fbScript.async = true;
+    fbScript.src = "https://connect.facebook.net/en_US/fbevents.js";
+    document.head.appendChild(fbScript);
+    window.fbq("init", pixelId);
+    window.fbq("track", "PageView");
+  }
+
+  window.__afafTrack = function afafTrack(eventName, params) {
+    var data = params || {};
+    var currency = data.currency || "DZD";
+
+    if (hasGa4 && typeof window.gtag === "function") {
+      if (eventName === "view_item") {
+        window.gtag("event", "view_item", {
+          currency: currency,
+          value: data.value,
+          items: [{ item_name: data.name || document.title, item_id: data.productId || window.location.pathname }],
+        });
+      } else if (eventName === "add_to_cart") {
+        window.gtag("event", "add_to_cart", {
+          currency: currency,
+          value: data.value,
+          items: [{ item_id: data.variantId || "", quantity: data.quantity || 1 }],
+        });
+      } else if (eventName === "begin_checkout") {
+        window.gtag("event", "begin_checkout", { currency: currency, value: data.value });
+      } else if (eventName === "purchase") {
+        window.gtag("event", "purchase", {
+          transaction_id: data.transactionId || "",
+          currency: currency,
+          value: data.value,
+        });
+      }
+    }
+
+    if (hasPixel && typeof window.fbq === "function") {
+      if (eventName === "view_item") {
+        window.fbq("track", "ViewContent", {
+          content_name: data.name || document.title,
+          content_type: "product",
+          currency: currency,
+          value: data.value,
+        });
+      } else if (eventName === "add_to_cart") {
+        window.fbq("track", "AddToCart", {
+          content_ids: data.variantId ? [String(data.variantId)] : [],
+          content_type: "product",
+          currency: currency,
+          value: data.value,
+          num_items: data.quantity || 1,
+        });
+      } else if (eventName === "begin_checkout") {
+        window.fbq("track", "InitiateCheckout", {
+          currency: currency,
+          value: data.value,
+        });
+      } else if (eventName === "purchase") {
+        window.fbq("track", "Purchase", {
+          currency: currency,
+          value: data.value || 0,
+        });
+      }
+    }
+  };
+
+  function trackAutoPageEvents() {
+    if (!hasGa4 && !hasPixel) return;
+    var path = window.location.pathname || "";
+
+    // Product Detail Page -> view_item / ViewContent
+    var pdpRoot = document.querySelector("[data-pdp-root]");
+    if (pdpRoot) {
+      var titleEl = pdpRoot.querySelector("h1");
+      var priceEl = pdpRoot.querySelector("[data-pdp-price], .pdp-price, .product-price");
+      window.__afafTrack("view_item", {
+        name: titleEl ? titleEl.textContent.trim() : document.title,
+        productId: path.split("/").pop() || "",
+        value: parseDzdFromText(priceEl ? priceEl.textContent : ""),
+        currency: "DZD",
+      });
+    }
+
+    // Checkout Page -> begin_checkout / InitiateCheckout
+    if (path.indexOf("/checkout") !== -1) {
+      var totalEl = document.querySelector("[data-checkout-total], .summary-total");
+      window.__afafTrack("begin_checkout", {
+        value: parseDzdFromText(totalEl ? totalEl.textContent : ""),
+        currency: "DZD",
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", trackAutoPageEvents, { once: true });
+  } else {
+    trackAutoPageEvents();
   }
 })();
