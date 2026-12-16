@@ -95,6 +95,8 @@ const BOUTIQUE_CLIENT_JS = readFileSync(
   join(PROJECT_ROOT, "public", "assets", "boutique-client.js"),
   "utf8",
 );
+const THEME_INIT_PATH = join(PROJECT_ROOT, "public", "assets", "theme-init.js");
+let THEME_INIT_JS = existsSync(THEME_INIT_PATH) ? readFileSync(THEME_INIT_PATH, "utf8") : "";
 const LOGO_BYTES = readFileSync(LOGO_PATH);
 const LOGO_SHA256 = createHash("sha256").update(LOGO_BYTES).digest("hex");
 
@@ -445,6 +447,80 @@ export function createRequestHandler({
     }
   }
 
+  let _memoryBoutiqueConfig = null;
+  let _cachedBoutiqueConfig = { ts: 0, buster: 0, data: null };
+  async function loadBoutiqueConfig() {
+    const now = Date.now();
+    const buster = Number(globalThis.__afafBoutiqueCacheBuster || 0);
+    if (
+      _cachedBoutiqueConfig.data &&
+      now - _cachedBoutiqueConfig.ts < 20000 &&
+      _cachedBoutiqueConfig.buster === buster
+    ) {
+      return _cachedBoutiqueConfig.data;
+    }
+    try {
+      const res = await dbEngine.run("cms_list_admin");
+      const row = (res?.pages || []).find((p) => p.slug === "__boutique_config__");
+      const rawBody = row && (row.body_markdown || row.bodyMarkdown || row.body_ar);
+      if (rawBody) {
+        try {
+          const parsed = JSON.parse(rawBody);
+          if (parsed && typeof parsed === "object") {
+            const normalized = {
+              roomImage: typeof parsed.roomImage === "string" ? parsed.roomImage : "",
+              items: Array.isArray(parsed.items) ? parsed.items : [],
+              ...(parsed.updatedAt ? { updatedAt: parsed.updatedAt } : {}),
+            };
+            _memoryBoutiqueConfig = normalized;
+            _cachedBoutiqueConfig = { ts: now, buster, data: normalized };
+            return normalized;
+          }
+        } catch {
+          // fall through to memory / default
+        }
+      }
+    } catch {
+      // DB unavailable or uninitialized in local memory mode
+    }
+    const fallback = _memoryBoutiqueConfig || { roomImage: "", items: [] };
+    _cachedBoutiqueConfig = { ts: now, buster, data: fallback };
+    return fallback;
+  }
+
+  async function saveBoutiqueConfig(config, actorStaff = null) {
+    const normalized = {
+      roomImage: typeof config?.roomImage === "string" ? config.roomImage : "",
+      items: Array.isArray(config?.items) ? config.items : [],
+      updatedAt: config?.updatedAt || new Date().toISOString(),
+    };
+    _memoryBoutiqueConfig = normalized;
+    const serialized = JSON.stringify(normalized);
+    try {
+      if (typeof admService?.ensureInitialized === "function") {
+        await admService.ensureInitialized();
+      } else if (typeof dbEngine?.init === "function") {
+        await dbEngine.init();
+      }
+      await dbEngine.run("cms_upsert_draft_tx", {
+        slug: "__boutique_config__",
+        locale: "ar",
+        title: "Boutique Showcase Config",
+        bodyMarkdown: serialized,
+        seoTitle: null,
+        seoDescription: null,
+        requiresLegalApproval: false,
+        staffId: actorStaff?.sub || actorStaff?.id || null,
+      });
+    } catch {
+      // Retain in-memory config when PostgreSQL/SQLite persistence is disabled
+    }
+    const buster = Date.now();
+    globalThis.__afafBoutiqueCacheBuster = buster;
+    _cachedBoutiqueConfig = { ts: buster, buster, data: normalized };
+    return normalized;
+  }
+
   const statelessBridge = createStatelessBridge({
     dbEngine,
     catalogRepository,
@@ -553,6 +629,14 @@ export function createRequestHandler({
     if (req.method === "GET" && pathname === "/assets/boutique-client.js") {
       res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
       res.end(BOUTIQUE_CLIENT_JS);
+      return;
+    }
+    if ((req.method === "GET" || req.method === "HEAD") && pathname === "/assets/theme-init.js") {
+      if (!THEME_INIT_JS && existsSync(THEME_INIT_PATH)) {
+        THEME_INIT_JS = readFileSync(THEME_INIT_PATH, "utf8");
+      }
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" });
+      res.end(req.method === "HEAD" ? "" : THEME_INIT_JS);
       return;
     }
     if ((req.method === "GET" || req.method === "HEAD") && pathname.startsWith("/assets/boutique/")) {
@@ -1295,6 +1379,75 @@ export function createRequestHandler({
       try {
         const body = await readJsonBody(req);
         const cleanModelName = typeof body?.modelName === "string" ? body.modelName.trim().slice(0, 80) : "";
+        if (
+          Array.isArray(body?.colors) &&
+          body.colors.length > 0 &&
+          (!Array.isArray(body?.variants) || body.variants.length === 0)
+        ) {
+          const isAbaya = body.categorySlug === "abayas";
+          const rawSizes =
+            Array.isArray(body.sizes) && body.sizes.length > 0
+              ? body.sizes.map((s) => Number(s)).filter((n) => ABAYA_SIZES.includes(n))
+              : [42, 44, 46, 48, 50, 52];
+          const targetSizes = isAbaya ? (rawSizes.length > 0 ? rawSizes : [42, 44, 46, 48, 50, 52]) : [null];
+          const skuPrefix =
+            String(body.skuPrefix || body.sku || body.slug || "AFAF")
+              .toUpperCase()
+              .replace(/[^A-Z0-9-]+/g, "-")
+              .replace(/^-+|-+$/g, "")
+              .slice(0, 24) || "AFAF";
+          const defaultStock = Number.isFinite(Number(body.initialStock ?? body.onHand ?? body.stock))
+            ? Math.max(0, Math.trunc(Number(body.initialStock ?? body.onHand ?? body.stock)))
+            : 10;
+          const generatedVariants = [];
+          const usedSkus = new Set();
+          body.colors.forEach((rawColor, cIdx) => {
+            if (!rawColor || typeof rawColor !== "object") return;
+            const colorCode =
+              String(rawColor.code || `color-${cIdx + 1}`)
+                .trim()
+                .toLowerCase()
+                .slice(0, 32) || `color-${cIdx + 1}`;
+            const colorSkuPart = colorCode.toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 10) || `C${cIdx + 1}`;
+            const rawHex = typeof rawColor.hex === "string" ? rawColor.hex.trim() : "";
+            const colorHex = /^#[0-9a-fA-F]{3,8}$/.test(rawHex) ? rawHex : null;
+            const colorNameAr = String(rawColor.nameAr || colorCode).trim().slice(0, 64);
+            const colorNameFr = String(rawColor.nameFr || colorNameAr || colorCode).trim().slice(0, 64);
+            const colorStock = Number.isFinite(Number(rawColor.onHand ?? rawColor.stock))
+              ? Math.max(0, Math.trunc(Number(rawColor.onHand ?? rawColor.stock)))
+              : defaultStock;
+            for (const sz of targetSizes) {
+              const sizePart = sz !== null ? String(sz) : "STD";
+              let sku = `${skuPrefix}-${colorSkuPart}-${sizePart}`;
+              if (usedSkus.has(sku)) {
+                sku = `${skuPrefix}-${colorSkuPart}${cIdx + 1}-${sizePart}`;
+              }
+              usedSkus.add(sku);
+              generatedVariants.push({
+                sku,
+                color: colorCode,
+                size: sz !== null ? String(sz) : null,
+                colorCode,
+                colorHex,
+                colorNameAr,
+                colorNameFr,
+                abayaSize: sz,
+                onHand: colorStock,
+                reserved: 0,
+                isActive: true,
+                attributes: {
+                  colorHex,
+                  colorNameAr,
+                  colorNameFr,
+                  ...(cleanModelName ? { modelName: cleanModelName } : {}),
+                },
+              });
+            }
+          });
+          if (generatedVariants.length > 0) {
+            body.variants = generatedVariants;
+          }
+        }
         if (cleanModelName && Array.isArray(body?.variants)) {
           body.variants = body.variants.map((v) => ({
             ...v,
@@ -1583,7 +1736,8 @@ export function createRequestHandler({
       const cartCount = (cartViewForBadge.items || []).reduce((acc, i) => acc + Number(i.quantity || 0), 0);
 
       if (section === "boutique") {
-        const railItems = resolveBoutiqueRailItems(catalogRepository.listAll(), loc);
+        const boutiqueConfig = await loadBoutiqueConfig();
+        const railItems = resolveBoutiqueRailItems(catalogRepository.listAll(), loc, boutiqueConfig);
         const isAnonBoutique =
           !customer &&
           !cookies.afaf_guest_cart &&
@@ -1603,6 +1757,7 @@ export function createRequestHandler({
           renderBoutiquePage({
             locale: loc,
             railItems,
+            roomImage: boutiqueConfig?.roomImage || undefined,
             csrfToken: pageCsrf,
             cartCount,
             wilayas: VERIFIED_ALGERIA_WILAYAS,
@@ -1677,8 +1832,15 @@ export function createRequestHandler({
         bodyHtml = renderCustomerAccountPage({ locale: loc, customer, orders: [], addresses: [], activeTab });
       } else if (section === "home") {
         const featured = catalogRepository.query({}).items.slice(0, 8);
-        const railItems = resolveBoutiqueRailItems(catalogRepository.listAll(), loc);
-        bodyHtml = renderHomepage({ locale: loc, products: featured, copyOverrides, railItems });
+        const boutiqueConfig = await loadBoutiqueConfig();
+        const railItems = resolveBoutiqueRailItems(catalogRepository.listAll(), loc, boutiqueConfig);
+        bodyHtml = renderHomepage({
+          locale: loc,
+          products: featured,
+          copyOverrides,
+          railItems,
+          roomImage: boutiqueConfig?.roomImage || undefined,
+        });
       } else {
         bodyHtml = `
           <section class="afa-container" style="padding-block:48px">
@@ -1856,6 +2018,8 @@ export function createRequestHandler({
       adminService: admService,
       catalogRepository,
       csrfSecret,
+      loadBoutiqueConfig,
+      saveBoutiqueConfig,
     });
     if (handledPhase7) return;
 

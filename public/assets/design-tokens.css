@@ -1,8 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
 :root{
- --afa-wine:#64283E;--afa-porcelain:#F4EEE7;--afa-taupe:#C5B2A7;--afa-espresso:#382B29;
- --afa-gold:#B18B56;--afa-champagne:#E4D0AE;--afa-surface:#FFFCF8;--afa-surface-alt:#F8F3EE;
+ --afa-wine:#64283E;--afa-wine-deep:#5A1830;--afa-porcelain:#F4EEE7;--afa-taupe:#C5B2A7;--afa-espresso:#382B29;
+ --afa-gold:#C59A4B;--afa-champagne:#E4D0AE;--afa-surface:#FFFCF8;--afa-surface-alt:#F8F3EE;
  --afa-border:#E4DAD2;--afa-muted:#81736B;--afa-success:#536B4D;--afa-warning:#946D2E;--afa-danger:#9B4E4E;
+ --afa-neo-base:#EFE7DF;--afa-neo-surface:#EFE7DF;
+ --afa-neo-shadow-raised:10px 10px 22px rgba(74,29,45,.14),-8px -8px 20px rgba(255,253,250,.92);
+ --afa-neo-shadow-inset:inset 5px 5px 10px rgba(74,29,45,.14),inset -4px -4px 10px rgba(255,253,250,.88);
  --afa-font-ar:'IBM Plex Sans Arabic','Noto Sans Arabic',Arial,sans-serif;
  --afa-font-editorial:'Cormorant Garamond',Georgia,serif;--afa-font-ui:'Inter',Arial,sans-serif;
  --afa-grad-wine:linear-gradient(125deg,#64283E 0%,#8A5265 48%,#C5B2A7 100%);
@@ -38,4 +41,50 @@ h1,h2,h3{line-height:1.15}
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+}
+
+/* === Noir Atelier Dark Theme (v10) === */
+html[data-theme="dark"]{
+ --afa-wine:#A84B6B;
+ --afa-wine-deep:#8F2D50;
+ --afa-bordeaux:#A84B6B;
+ --afa-bordeaux-hover:#BF5D7F;
+ --afa-bordeaux-dark:#7D304B;
+ --afa-bordeaux-soft:#2D1B22;
+ --afa-porcelain:#120E0F;
+ --afa-ivory:#1B1216;
+ --afa-surface:#1B1216;
+ --afa-surface-alt:#241A1E;
+ --afa-porcelain-tint:#2A1F23;
+ --afa-taupe:#5A4B46;
+ --afa-border:#3A2B31;
+ --afa-border-strong:#544048;
+ --afa-espresso:#F4EEE7;
+ --afa-ink-secondary:#CBBDB4;
+ --afa-muted:#B8A89E;
+ --afa-gold:#D9B577;
+ --afa-gold-accessible:#E4C48B;
+ --afa-champagne:#4B3B2B;
+ --afa-success:#7DB874;
+ --afa-success-bg:#1A2919;
+ --afa-warning:#E2B45C;
+ --afa-warning-bg:#2E2414;
+ --afa-danger:#E57E7E;
+ --afa-danger-bg:#2E1818;
+ --afa-neo-base:#1B1216;
+ --afa-neo-surface:#1B1216;
+ --afa-neo-shadow-raised:10px 10px 22px rgba(0,0,0,.62),-6px -6px 16px rgba(100,40,62,.22);
+ --afa-neo-shadow-inset:inset 5px 5px 12px rgba(0,0,0,.65),inset -3px -3px 8px rgba(143,45,80,.18);
+ --afa-shadow-soft:0 12px 32px rgba(0,0,0,.42);
+ --afa-shadow-md:0 18px 48px rgba(0,0,0,.52);
+ --afa-shadow-elevated:0 24px 60px rgba(0,0,0,.65);
+ color-scheme:dark;
+}
+html[data-theme="dark"] body{
+ background:#120E0F;
+ color:#F4EEE7;
+}
+html[data-theme="dark"] ::selection{
+ background:#5A1830;
+ color:#F4EEE7;
 }

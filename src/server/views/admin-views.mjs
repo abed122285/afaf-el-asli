@@ -12,17 +12,23 @@ import { escapeHtml } from "../../lib/security/session.mjs";
 import { hasPermission, PERMISSIONS, ROLES } from "../../lib/security/rbac.mjs";
 
 const BRAND_LOGO_URL = "/assets/brand/AFAF_EL_ASLI_Master_Logo_Gold_Transparent.png";
-const ABAYA_SIZES = ["40", "42", "44", "46", "48", "50", "52"];
-const DEFAULT_ABAYA_SIZES = new Set(["42", "44", "46"]);
+const DEFAULT_BOUTIQUE_ROOM_IMAGE = "/assets/boutique/room.webp";
+const ABAYA_SIZES = ["42", "44", "46", "48", "50", "52"];
+const DEFAULT_ABAYA_SIZES = new Set(["42", "44", "46", "48", "50", "52"]);
 const LUXURY_COLOR_PRESETS = [
-  { hex: "#1A1818", ar: "أسود", fr: "Noir" },
-  { hex: "#64283E", ar: "عنابي", fr: "Bordeaux" },
-  { hex: "#D8C3A5", ar: "بيج", fr: "Beige" },
-  { hex: "#F4EEE7", ar: "عاجي", fr: "Ivoire" },
-  { hex: "#1E2A3A", ar: "كحلي", fr: "Bleu Nuit" },
-  { hex: "#4A5542", ar: "زيتوني", fr: "Olive" },
-  { hex: "#5C4033", ar: "بني", fr: "Chocolat" },
-  { hex: "#7A7A7A", ar: "رمادي", fr: "Gris" },
+  { hex: "#5A1830", ar: "عنابي ملكي", fr: "Bordeaux Royal" },
+  { hex: "#19181A", ar: "أسود ملكي", fr: "Noir Royal" },
+  { hex: "#14473A", ar: "أخضر زمردي", fr: "Vert Émeraude" },
+  { hex: "#917263", ar: "موكا دافئ", fr: "Moka Chaleureux" },
+  { hex: "#C9B199", ar: "رملي ناعم", fr: "Sable Doux" },
+  { hex: "#C59B9D", ar: "وردي بودري", fr: "Rose Poudré" },
+  { hex: "#F4EFEA", ar: "أبيض عاجي", fr: "Blanc Ivoire" },
+];
+const BOUTIQUE_CATEGORY_OPTIONS = [
+  { value: "lace", ar: "دونتال وتطريز (Lace)", fr: "Dentelle & Brodé (lace)" },
+  { value: "satin", ar: "ساتان وحرير (Satin)", fr: "Satin & Soie (satin)" },
+  { value: "cape", ar: "كاب وكيمونو (Cape)", fr: "Cape & Kimono (cape)" },
+  { value: "classic", ar: "كلاسيك وبليسيه (Classic)", fr: "Classique & Plissé (classic)" },
 ];
 
 const ALL_ROLES = [
@@ -353,6 +359,10 @@ function icon(name) {
       return `<svg ${base}><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>`;
     case "archive":
       return `<svg ${base}><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`;
+    case "sparkles":
+      return `<svg ${base}><path d="m12 3 1.8 4.9L18.7 9.7l-4.9 1.8L12 16.4l-1.8-4.9-4.9-1.8 4.9-1.8L12 3Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>`;
+    case "trash":
+      return `<svg ${base}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
     default:
       return `<svg ${base}><circle cx="12" cy="12" r="4"/></svg>`;
   }
@@ -360,40 +370,93 @@ function icon(name) {
 
 const ADMIN_LUXURY_STYLES = `
   :root {
-    --aw-wine: #64283E;
-    --aw-wine-hover: #4F1E30;
-    --aw-wine-soft: rgba(100, 40, 62, 0.08);
-    --aw-wine-border: rgba(100, 40, 62, 0.22);
-    --aw-porcelain: #F4EEE7;
-    --aw-ivory: #FFFCF8;
+    --aw-base: #EFE7DF;
+    --aw-porcelain: #EFE7DF;
+    --aw-ivory: #F5EFE8;
+    --aw-surface: #EFE7DF;
+    --aw-surface-alt: #E7DDD3;
+    --aw-wine: #5A1830;
+    --aw-wine-hover: #461124;
+    --aw-wine-soft: rgba(90, 24, 48, 0.10);
+    --aw-wine-border: rgba(90, 24, 48, 0.28);
+    --aw-gold: #C59A4B;
+    --aw-gold-hover: #B28638;
+    --aw-gold-ink: #241418;
     --aw-stone: #C5B2A7;
-    --aw-border: rgba(197, 178, 167, 0.55);
-    --aw-espresso: #382B29;
-    --aw-muted: #6C5A55;
-    --aw-gold: #B18B56;
+    --aw-border: rgba(74, 29, 45, 0.11);
+    --aw-espresso: #322325;
+    --aw-muted: #5F4D49;
     --aw-champagne: #E4D0AE;
-    --aw-champagne-soft: rgba(228, 208, 174, 0.28);
-    --aw-success: #2A6345;
-    --aw-success-soft: rgba(42, 99, 69, 0.1);
-    --aw-warning: #8A5A12;
-    --aw-warning-soft: rgba(177, 139, 86, 0.16);
-    --aw-danger: #9B2C2C;
-    --aw-danger-soft: rgba(155, 44, 44, 0.09);
-    --aw-shadow-sm: 0 1px 2px rgba(56, 43, 41, 0.04);
-    --aw-shadow-md: 0 10px 30px rgba(56, 43, 41, 0.06);
+    --aw-champagne-soft: rgba(197, 154, 75, 0.18);
+    --aw-topbar-bg: rgba(239, 231, 223, 0.92);
+    --aw-table-hover: rgba(90, 24, 48, 0.05);
+    --aw-success: #245B3E;
+    --aw-success-soft: rgba(36, 91, 62, 0.12);
+    --aw-warning: #7D5211;
+    --aw-warning-soft: rgba(197, 154, 75, 0.2);
+    --aw-danger: #8E2525;
+    --aw-danger-soft: rgba(142, 37, 37, 0.11);
+    --aw-shadow-raised: 10px 10px 22px rgba(74, 29, 45, 0.14), -8px -8px 20px rgba(255, 253, 250, 0.92);
+    --aw-shadow-raised-sm: 6px 6px 14px rgba(74, 29, 45, 0.13), -5px -5px 12px rgba(255, 253, 250, 0.88);
+    --aw-shadow-inset: inset 5px 5px 10px rgba(74, 29, 45, 0.14), inset -4px -4px 10px rgba(255, 253, 250, 0.88);
+    --aw-shadow-pressed: inset 4px 4px 9px rgba(74, 29, 45, 0.2), inset -3px -3px 8px rgba(255, 253, 250, 0.78);
+    --aw-btn-wine-shadow: 6px 6px 14px rgba(74, 29, 45, 0.28), -4px -4px 12px rgba(255, 253, 250, 0.82);
+    --aw-btn-wine-pressed: inset 4px 4px 9px rgba(24, 5, 12, 0.55), inset -3px -3px 7px rgba(154, 62, 94, 0.3);
+    --aw-btn-gold-shadow: 6px 6px 14px rgba(74, 29, 45, 0.2), -4px -4px 12px rgba(255, 253, 250, 0.86);
+    --aw-btn-gold-pressed: inset 4px 4px 9px rgba(102, 73, 20, 0.45), inset -3px -3px 7px rgba(247, 224, 170, 0.45);
+    --aw-ink-on-wine: #FFFCF8;
   }
+
+  html[data-theme="dark"] {
+    --aw-base: #1B1216;
+    --aw-porcelain: #1B1216;
+    --aw-ivory: #21161B;
+    --aw-surface: #1B1216;
+    --aw-surface-alt: #24181D;
+    --aw-wine: #A84B6B;
+    --aw-wine-hover: #BF5D7F;
+    --aw-wine-soft: rgba(168, 75, 107, 0.18);
+    --aw-wine-border: rgba(228, 196, 139, 0.26);
+    --aw-gold: #E4C48B;
+    --aw-gold-hover: #F0D5A2;
+    --aw-gold-ink: #1B1216;
+    --aw-stone: #5A454C;
+    --aw-border: rgba(228, 196, 139, 0.12);
+    --aw-espresso: #F4EEE7;
+    --aw-muted: #C2B2A9;
+    --aw-champagne: #4B3B2B;
+    --aw-champagne-soft: rgba(228, 196, 139, 0.14);
+    --aw-topbar-bg: rgba(27, 18, 22, 0.92);
+    --aw-table-hover: rgba(168, 75, 107, 0.1);
+    --aw-success: #7DB874;
+    --aw-success-soft: rgba(125, 184, 116, 0.16);
+    --aw-warning: #E4C48B;
+    --aw-warning-soft: rgba(228, 196, 139, 0.16);
+    --aw-danger: #F08B8B;
+    --aw-danger-soft: rgba(240, 139, 139, 0.16);
+    --aw-shadow-raised: 10px 10px 22px rgba(0, 0, 0, 0.62), -6px -6px 16px rgba(100, 40, 62, 0.22);
+    --aw-shadow-raised-sm: 6px 6px 14px rgba(0, 0, 0, 0.56), -4px -4px 11px rgba(100, 40, 62, 0.2);
+    --aw-shadow-inset: inset 5px 5px 12px rgba(0, 0, 0, 0.65), inset -3px -3px 8px rgba(143, 45, 80, 0.18);
+    --aw-shadow-pressed: inset 5px 5px 12px rgba(0, 0, 0, 0.72), inset -3px -3px 8px rgba(143, 45, 80, 0.2);
+    --aw-btn-wine-shadow: 6px 6px 15px rgba(0, 0, 0, 0.6), -4px -4px 10px rgba(143, 45, 80, 0.24);
+    --aw-btn-wine-pressed: inset 4px 4px 10px rgba(0, 0, 0, 0.68), inset -3px -3px 7px rgba(191, 93, 127, 0.24);
+    --aw-btn-gold-shadow: 6px 6px 15px rgba(0, 0, 0, 0.58), -4px -4px 10px rgba(228, 196, 139, 0.16);
+    --aw-btn-gold-pressed: inset 4px 4px 9px rgba(96, 70, 22, 0.55), inset -2px -2px 6px rgba(255, 240, 200, 0.35);
+    --aw-ink-on-wine: #FFFCF8;
+  }
+
   .aw-body {
     margin: 0;
     overflow-x: clip;
-    background: var(--aw-porcelain);
+    background: var(--aw-base);
     color: var(--aw-espresso);
-    font-family: var(--font-ui, "Inter", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif);
+    font-family: var(--font-ar, "IBM Plex Sans Arabic", "Inter", system-ui, -apple-system, sans-serif);
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
   .aw-body *, .aw-body *::before, .aw-body *::after { box-sizing: border-box; }
   .aw-body :is(a, button, input, select, textarea, summary):focus-visible {
-    outline: 2px solid var(--aw-wine);
+    outline: 2px solid var(--aw-gold);
     outline-offset: 2px;
   }
   .aw-skip-link {
@@ -402,9 +465,9 @@ const ADMIN_LUXURY_STYLES = `
     inset-block-start: -48px;
     z-index: 100;
     padding: 10px 16px;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--aw-wine);
-    color: var(--aw-ivory);
+    color: var(--aw-ink-on-wine);
     font-size: 0.875rem;
     font-weight: 600;
     text-decoration: none;
@@ -412,21 +475,21 @@ const ADMIN_LUXURY_STYLES = `
   }
   .aw-skip-link:focus { inset-block-start: 16px; }
 
-  /* Login Page */
+  /* Login Page — Deep Sculpted Neumorphism */
   .aw-admin-login-page {
     min-height: 100vh;
     display: grid;
     place-items: center;
     padding: 24px;
-    background: radial-gradient(circle at top, rgba(228, 208, 174, 0.28), transparent 52%), var(--aw-porcelain);
+    background: var(--aw-base);
   }
-  .aw-login-shell { width: 100%; max-width: 440px; }
+  .aw-login-shell { width: 100%; max-width: 450px; }
   .aw-login-card {
-    background: var(--aw-ivory);
+    background: var(--aw-surface);
     border: 1px solid var(--aw-border);
-    border-radius: 16px;
-    padding: 36px 32px;
-    box-shadow: var(--aw-shadow-md);
+    border-radius: 24px;
+    padding: 38px 34px;
+    box-shadow: var(--aw-shadow-raised);
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -437,8 +500,8 @@ const ADMIN_LUXURY_STYLES = `
   .aw-brand-logo--sidebar { height: 46px; width: auto; max-width: 184px; }
   .aw-login-title {
     margin: 0;
-    font-size: 1.45rem;
-    font-weight: 600;
+    font-size: 1.48rem;
+    font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--aw-espresso);
     line-height: 1.25;
@@ -448,6 +511,7 @@ const ADMIN_LUXURY_STYLES = `
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
     padding-top: 16px;
     border-top: 1px solid var(--aw-border);
@@ -458,20 +522,22 @@ const ADMIN_LUXURY_STYLES = `
   .aw-admin-layout {
     min-height: 100vh;
     display: grid;
-    grid-template-columns: 268px minmax(0, 1fr);
-    background: var(--aw-porcelain);
+    grid-template-columns: 274px minmax(0, 1fr);
+    background: var(--aw-base);
   }
   .aw-sidebar {
-    background: var(--aw-ivory);
+    background: var(--aw-surface);
     border-inline-end: 1px solid var(--aw-border);
+    box-shadow: var(--aw-shadow-raised);
     padding: 24px 16px 20px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 22px;
     position: sticky;
     inset-block-start: 0;
     height: 100vh;
     overflow-y: auto;
+    z-index: 30;
   }
   .aw-sidebar-brand {
     padding: 0 8px 16px;
@@ -485,48 +551,50 @@ const ADMIN_LUXURY_STYLES = `
     color: var(--aw-espresso);
   }
   .aw-brand-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .aw-brand-title {
-    font-size: 0.95rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--aw-wine);
-  }
+  .aw-brand-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.04em; color: var(--aw-wine); }
   .aw-brand-sub { font-size: 0.78rem; color: var(--aw-muted); }
   .aw-sidebar-nav { display: flex; flex-direction: column; gap: 20px; flex: 1; }
-  .aw-nav-group { display: flex; flex-direction: column; gap: 3px; }
+  .aw-nav-group { display: flex; flex-direction: column; gap: 6px; }
   .aw-nav-group-label {
-    padding: 0 12px 6px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--aw-muted);
-    letter-spacing: 0.02em;
+    padding: 0 12px 4px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--aw-gold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .aw-nav-link {
     display: flex;
     align-items: center;
     gap: 11px;
     min-height: 44px;
-    padding: 8px 12px;
-    border-radius: 10px;
+    padding: 8px 14px;
+    border-radius: 14px;
     border: 1px solid transparent;
     color: var(--aw-espresso);
     text-decoration: none;
     font-size: 0.89rem;
     font-weight: 500;
-    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    transition: transform 150ms ease, box-shadow 150ms ease, color 150ms ease, background-color 150ms ease;
   }
   .aw-nav-link:hover {
-    background: var(--aw-porcelain);
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
     color: var(--aw-wine);
   }
   .aw-nav-link.is-active,
   .aw-nav-link[aria-current="page"] {
-    background: var(--aw-wine-soft);
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     border-color: var(--aw-wine-border);
     color: var(--aw-wine);
-    font-weight: 600;
+    font-weight: 700;
   }
-  .aw-nav-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; opacity: 0.88; }
+  html[data-theme="dark"] .aw-nav-link.is-active,
+  html[data-theme="dark"] .aw-nav-link[aria-current="page"] {
+    color: var(--aw-gold);
+  }
+  .aw-nav-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; opacity: 0.9; }
   .aw-nav-link[aria-current="page"] .aw-nav-icon { opacity: 1; }
   .aw-sidebar-footer {
     padding-top: 16px;
@@ -536,9 +604,10 @@ const ADMIN_LUXURY_STYLES = `
     gap: 12px;
   }
   .aw-actor-card {
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--aw-porcelain);
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     border: 1px solid var(--aw-border);
     display: flex;
     flex-direction: column;
@@ -546,18 +615,19 @@ const ADMIN_LUXURY_STYLES = `
   }
   .aw-actor-name { font-size: 0.875rem; font-weight: 600; color: var(--aw-espresso); }
   .aw-actor-email { font-size: 0.78rem; color: var(--aw-muted); word-break: break-all; }
-  .aw-actor-roles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  .aw-sidebar-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .aw-actor-roles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .aw-sidebar-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
   /* Topbar & Main Content */
-  .aw-admin-content { min-width: 0; display: flex; flex-direction: column; }
+  .aw-admin-content { min-width: 0; display: flex; flex-direction: column; background: var(--aw-base); }
   .aw-topbar {
     position: sticky;
     inset-block-start: 0;
     z-index: 20;
-    background: rgba(255, 252, 248, 0.94);
-    backdrop-filter: blur(8px);
+    background: var(--aw-topbar-bg);
+    backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--aw-border);
+    box-shadow: var(--aw-shadow-raised-sm);
     padding: 16px 32px;
     display: flex;
     align-items: center;
@@ -568,7 +638,7 @@ const ADMIN_LUXURY_STYLES = `
   .aw-page-title {
     margin: 0;
     font-size: 1.35rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--aw-espresso);
     line-height: 1.25;
@@ -579,53 +649,47 @@ const ADMIN_LUXURY_STYLES = `
     width: 100%;
     max-width: 1440px;
     margin-inline: auto;
-    padding: 28px 32px 48px;
+    padding: 28px 32px 52px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 26px;
   }
-  .aw-section { display: flex; flex-direction: column; gap: 16px; }
-  .aw-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .aw-section { display: flex; flex-direction: column; gap: 18px; }
+  .aw-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 
-  /* KPI Cards */
+  /* Sculpted KPI Cards */
   .aw-kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
-    gap: 16px;
+    gap: 18px;
   }
   .aw-kpi-card {
-    background: var(--aw-ivory);
+    background: var(--aw-surface);
     border: 1px solid var(--aw-border);
-    border-radius: 14px;
-    padding: 20px 22px;
-    box-shadow: var(--aw-shadow-sm);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: var(--aw-shadow-raised);
     display: flex;
     flex-direction: column;
     gap: 12px;
-    transition: border-color 160ms ease, box-shadow 160ms ease;
+    transition: transform 180ms ease, box-shadow 180ms ease;
   }
-  .aw-kpi-card:hover {
-    border-color: var(--aw-stone);
-    box-shadow: var(--aw-shadow-md);
-  }
-  .aw-kpi-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
+  .aw-kpi-card:hover { transform: translateY(-2px); }
+  .aw-kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .aw-kpi-label { font-size: 0.82rem; font-weight: 600; color: var(--aw-muted); }
   .aw-kpi-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: var(--aw-wine-soft);
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     color: var(--aw-wine);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
   }
+  html[data-theme="dark"] .aw-kpi-icon { color: var(--aw-gold); }
   .aw-kpi-value {
     font-size: 1.65rem;
     font-weight: 700;
@@ -648,19 +712,19 @@ const ADMIN_LUXURY_STYLES = `
   }
   .aw-kpi-sub strong { color: var(--aw-espresso); font-weight: 600; }
 
-  /* Cards & Headers */
+  /* Sculpted Cards & Headers */
   .aw-card {
-    background: var(--aw-ivory);
+    background: var(--aw-surface);
     border: 1px solid var(--aw-border);
-    border-radius: 14px;
-    padding: 24px;
-    box-shadow: var(--aw-shadow-sm);
+    border-radius: 22px;
+    padding: 26px;
+    box-shadow: var(--aw-shadow-raised);
     display: flex;
     flex-direction: column;
     gap: 20px;
   }
-  .aw-card--subtle { background: rgba(255, 252, 248, 0.72); }
-  .aw-card--alert { border-color: rgba(177, 139, 86, 0.5); }
+  .aw-card--subtle { background: var(--aw-surface); box-shadow: var(--aw-shadow-raised-sm); }
+  .aw-card--alert { border-color: var(--aw-wine-border); }
   .aw-card-header {
     display: flex;
     flex-wrap: wrap;
@@ -672,58 +736,57 @@ const ADMIN_LUXURY_STYLES = `
   }
   .aw-card-header h2, .aw-card-header h3 {
     margin: 0;
-    font-size: 1.08rem;
-    font-weight: 600;
+    font-size: 1.1rem;
+    font-weight: 700;
     letter-spacing: -0.015em;
     color: var(--aw-espresso);
     line-height: 1.3;
   }
   .aw-card-header p { margin: 4px 0 0; font-size: 0.86rem; }
   .aw-card-title-row { display: inline-flex; align-items: center; gap: 10px; color: var(--aw-wine); }
+  html[data-theme="dark"] .aw-card-title-row { color: var(--aw-gold); }
   .aw-card-title-row h2, .aw-card-title-row h3 { color: var(--aw-espresso); }
 
   /* Quick Links & Alerts */
-  .aw-quick-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 10px;
-  }
+  .aw-quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 14px; }
   .aw-quick-link {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 48px;
+    min-height: 52px;
     padding: 12px 14px;
-    border-radius: 10px;
+    border-radius: 16px;
     border: 1px solid var(--aw-border);
-    background: var(--aw-ivory);
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
     color: var(--aw-espresso);
     text-decoration: none;
     font-size: 0.875rem;
-    font-weight: 500;
-    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+    font-weight: 600;
+    transition: transform 150ms ease, box-shadow 150ms ease, color 150ms ease;
   }
-  .aw-quick-link:hover {
-    border-color: var(--aw-wine-border);
-    background: var(--aw-wine-soft);
-    color: var(--aw-wine);
-  }
+  .aw-quick-link:hover { transform: translateY(-2px); color: var(--aw-wine); }
+  .aw-quick-link:active { box-shadow: var(--aw-shadow-pressed); transform: translateY(0); }
+  html[data-theme="dark"] .aw-quick-link:hover { color: var(--aw-gold); }
   .aw-quick-link-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    background: var(--aw-porcelain);
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     color: var(--aw-wine);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
   }
-  .aw-alert-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  html[data-theme="dark"] .aw-quick-link-icon { color: var(--aw-gold); }
+  .aw-alert-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
   .aw-alert-item {
     padding: 14px 16px;
-    border-radius: 10px;
-    background: var(--aw-porcelain);
+    border-radius: 16px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     border: 1px solid var(--aw-border);
     display: flex;
     flex-direction: column;
@@ -732,44 +795,48 @@ const ADMIN_LUXURY_STYLES = `
   .aw-alert-item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .aw-alert-item p { margin: 0; font-size: 0.84rem; }
 
-  /* Tables & Empty States */
-  .aw-table-wrap { width: 100%; overflow-x: auto; border-radius: 10px; border: 1px solid var(--aw-border); }
-  .aw-table { width: 100%; border-collapse: collapse; text-align: start; font-size: 0.875rem; background: var(--aw-ivory); }
+  /* Sculpted Tables & Empty States */
+  .aw-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 18px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
+    border: 1px solid var(--aw-border);
+    padding: 6px;
+  }
+  .aw-table { width: 100%; border-collapse: collapse; text-align: start; font-size: 0.875rem; background: transparent; }
   .aw-table th {
-    padding: 12px 16px;
-    background: var(--aw-porcelain);
+    padding: 13px 16px;
+    background: var(--aw-surface-alt);
     color: var(--aw-muted);
     font-size: 0.78rem;
-    font-weight: 600;
+    font-weight: 700;
     border-bottom: 1px solid var(--aw-border);
     white-space: nowrap;
   }
+  html[data-theme="dark"] .aw-table th { color: var(--aw-gold); }
   .aw-table td {
     padding: 14px 16px;
-    border-bottom: 1px solid rgba(197, 178, 167, 0.35);
+    border-bottom: 1px solid var(--aw-border);
     vertical-align: middle;
+    color: var(--aw-espresso);
   }
   .aw-table tbody tr:last-child td { border-bottom: none; }
-  .aw-table tbody tr:hover td { background: rgba(244, 238, 231, 0.45); }
+  .aw-table tbody tr:hover td { background: var(--aw-table-hover); }
   .aw-num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .aw-cell-primary { font-weight: 600; color: var(--aw-espresso); }
   .aw-cell-secondary { font-size: 0.78rem; color: var(--aw-muted); margin-top: 2px; }
   .aw-actions-cell { white-space: nowrap; }
   .aw-comment-cell { max-width: 320px; }
-  .aw-empty-cell { padding: 40px 24px !important; text-align: center; background: var(--aw-ivory) !important; }
-  .aw-empty-state {
-    max-width: 420px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
+  .aw-empty-cell { padding: 40px 24px !important; text-align: center; background: transparent !important; }
+  .aw-empty-state { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .aw-empty-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: var(--aw-champagne-soft);
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
     border: 1px solid var(--aw-border);
     color: var(--aw-wine);
     display: inline-flex;
@@ -777,61 +844,91 @@ const ADMIN_LUXURY_STYLES = `
     justify-content: center;
     margin-bottom: 4px;
   }
+  html[data-theme="dark"] .aw-empty-icon { color: var(--aw-gold); }
   .aw-empty-title { margin: 0; font-size: 0.94rem; font-weight: 600; color: var(--aw-espresso); }
   .aw-empty-desc { margin: 0; font-size: 0.83rem; color: var(--aw-muted); }
 
-  /* Controls, Badges, Status & Notices */
+  /* Tactile Buttons, Badges, Status & Notices */
   .aw-muted { color: var(--aw-muted); }
-  .aw-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--aw-wine);
-    text-decoration: none;
-    font-weight: 500;
-  }
+  .aw-link { display: inline-flex; align-items: center; gap: 6px; color: var(--aw-wine); text-decoration: none; font-weight: 600; }
+  html[data-theme="dark"] .aw-link { color: var(--aw-gold); }
   .aw-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .aw-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 42px;
-    padding: 0 16px;
-    border-radius: 10px;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 14px;
     border: 1px solid transparent;
     font: inherit;
     font-size: 0.875rem;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease, color 140ms ease;
   }
-  .aw-btn--sm { min-height: 36px; padding: 0 12px; font-size: 0.82rem; border-radius: 8px; }
-  .aw-btn--xs { min-height: 30px; padding: 0 10px; font-size: 0.78rem; border-radius: 7px; }
+  .aw-btn--sm { min-height: 38px; padding: 0 14px; font-size: 0.82rem; border-radius: 12px; }
+  .aw-btn--xs { min-height: 32px; padding: 0 11px; font-size: 0.78rem; border-radius: 10px; }
   .aw-btn--full { width: 100%; }
-  .aw-btn--primary { background: var(--aw-wine); color: var(--aw-ivory); }
-  .aw-btn--primary:hover { background: var(--aw-wine-hover); }
-  .aw-btn--soft { background: var(--aw-porcelain); border-color: var(--aw-border); color: var(--aw-espresso); }
-  .aw-btn--soft:hover { border-color: var(--aw-wine-border); color: var(--aw-wine); }
-  .aw-btn--ghost { background: transparent; border-color: var(--aw-border); color: var(--aw-espresso); }
-  .aw-btn--ghost:hover { background: var(--aw-porcelain); color: var(--aw-wine); }
-  .aw-btn--danger { background: var(--aw-danger-soft); border-color: rgba(155, 44, 44, 0.25); color: var(--aw-danger); }
-  .aw-btn--danger:hover { background: var(--aw-danger); color: var(--aw-ivory); }
+  .aw-btn--primary {
+    background: linear-gradient(145deg, #6B1F3A, #5A1830);
+    color: var(--aw-ink-on-wine);
+    box-shadow: var(--aw-btn-wine-shadow);
+    border-color: rgba(197, 154, 75, 0.25);
+  }
+  .aw-btn--primary:hover:not(:disabled) { background: linear-gradient(145deg, #7A2544, #4D1429); transform: translateY(-1px); }
+  .aw-btn--primary:active:not(:disabled) { box-shadow: var(--aw-btn-wine-pressed); transform: translateY(1px); }
+  .aw-btn--gold {
+    background: linear-gradient(145deg, #D3A85A, #C59A4B);
+    color: var(--aw-gold-ink);
+    box-shadow: var(--aw-btn-gold-shadow);
+  }
+  .aw-btn--gold:hover:not(:disabled) { background: linear-gradient(145deg, #DFB66A, #B98D3E); transform: translateY(-1px); }
+  .aw-btn--gold:active:not(:disabled) { box-shadow: var(--aw-btn-gold-pressed); transform: translateY(1px); }
+  .aw-btn--soft {
+    background: var(--aw-surface);
+    border-color: var(--aw-border);
+    box-shadow: var(--aw-shadow-raised-sm);
+    color: var(--aw-espresso);
+  }
+  .aw-btn--soft:hover:not(:disabled) { color: var(--aw-wine); transform: translateY(-1px); }
+  .aw-btn--soft:active:not(:disabled) { box-shadow: var(--aw-shadow-pressed); transform: translateY(0); }
+  html[data-theme="dark"] .aw-btn--soft:hover:not(:disabled) { color: var(--aw-gold); }
+  .aw-btn--ghost {
+    background: var(--aw-surface);
+    border-color: var(--aw-border);
+    box-shadow: var(--aw-shadow-raised-sm);
+    color: var(--aw-espresso);
+  }
+  .aw-btn--ghost:hover:not(:disabled) { color: var(--aw-wine); }
+  .aw-btn--ghost:active:not(:disabled) { box-shadow: var(--aw-shadow-pressed); }
+  .aw-btn--danger {
+    background: var(--aw-danger-soft);
+    border-color: rgba(142, 37, 37, 0.28);
+    box-shadow: var(--aw-shadow-raised-sm);
+    color: var(--aw-danger);
+  }
+  .aw-btn--danger:hover:not(:disabled) { background: var(--aw-danger); color: #FFFCF8; }
+  .aw-btn--danger:active:not(:disabled) { box-shadow: var(--aw-shadow-pressed); }
+  .aw-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .aw-badge-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .aw-badge {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 10px;
+    padding: 4px 11px;
     border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 600;
-    border: 1px solid transparent;
+    border: 1px solid var(--aw-border);
+    box-shadow: var(--aw-shadow-raised-sm);
   }
   .aw-badge--wine { background: var(--aw-wine-soft); border-color: var(--aw-wine-border); color: var(--aw-wine); }
-  .aw-badge--stone { background: var(--aw-porcelain); border-color: var(--aw-border); color: var(--aw-espresso); }
+  html[data-theme="dark"] .aw-badge--wine { color: var(--aw-gold); }
+  .aw-badge--stone { background: var(--aw-surface); color: var(--aw-espresso); }
   .aw-badge--success { background: var(--aw-success-soft); color: var(--aw-success); }
   .aw-badge--warning { background: var(--aw-warning-soft); color: var(--aw-warning); }
   .aw-badge--danger { background: var(--aw-danger-soft); color: var(--aw-danger); }
@@ -847,9 +944,10 @@ const ADMIN_LUXURY_STYLES = `
 
   .aw-code-tag {
     display: inline-block;
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: var(--aw-porcelain);
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     border: 1px solid var(--aw-border);
     font-size: 0.75rem;
     color: var(--aw-espresso);
@@ -858,91 +956,257 @@ const ADMIN_LUXURY_STYLES = `
     display: flex;
     align-items: flex-start;
     gap: 14px;
-    padding: 16px 20px;
-    border-radius: 12px;
+    padding: 18px 22px;
+    border-radius: 18px;
     border: 1px solid var(--aw-border);
-    background: var(--aw-ivory);
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
   }
-  .aw-notice--wine { border-color: var(--aw-wine-border); background: var(--aw-wine-soft); color: var(--aw-wine); }
+  .aw-notice--wine { border-color: var(--aw-wine-border); color: var(--aw-wine); }
+  html[data-theme="dark"] .aw-notice--wine { color: var(--aw-gold); }
   .aw-notice--wine strong { color: var(--aw-espresso); }
   .aw-notice p { margin: 4px 0 0; font-size: 0.85rem; }
 
-  /* Forms, Filters, Dropzones & Reports */
-  .aw-form { display: flex; flex-direction: column; gap: 16px; }
+  /* Deeply Inset Sculpted Forms, Inputs & Fieldsets */
+  .aw-form { display: flex; flex-direction: column; gap: 18px; }
   .aw-form--compact { gap: 10px; padding-top: 10px; }
-  .aw-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .aw-field { display: flex; flex-direction: column; gap: 6px; }
-  .aw-label { font-size: 0.82rem; font-weight: 600; color: var(--aw-espresso); }
+  .aw-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .aw-field { display: flex; flex-direction: column; gap: 7px; }
+  .aw-label { font-size: 0.83rem; font-weight: 600; color: var(--aw-espresso); }
   .aw-input, .aw-select, .aw-textarea {
     width: 100%;
-    min-height: 42px;
-    padding: 9px 12px;
-    border-radius: 10px;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 14px;
     border: 1px solid var(--aw-border);
-    background: var(--aw-ivory);
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     color: var(--aw-espresso);
     font: inherit;
-    font-size: 0.89rem;
+    font-size: 0.9rem;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
   }
-  .aw-input--sm, .aw-select--sm { min-height: 36px; padding: 6px 10px; font-size: 0.83rem; width: auto; }
-  .aw-input--xs { min-height: 32px; padding: 4px 8px; font-size: 0.8rem; width: 104px; }
-  .aw-textarea { min-height: 92px; resize: vertical; }
-  .aw-code-input, .aw-code-block {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.8rem;
-  }
+  .aw-input::placeholder, .aw-textarea::placeholder { color: var(--aw-muted); opacity: 0.85; }
+  .aw-input:focus, .aw-select:focus, .aw-textarea:focus { border-color: var(--aw-gold); }
+  .aw-input--sm, .aw-select--sm { min-height: 38px; padding: 7px 11px; font-size: 0.84rem; width: auto; }
+  .aw-input--xs { min-height: 34px; padding: 5px 9px; font-size: 0.8rem; width: 108px; }
+  .aw-textarea { min-height: 96px; resize: vertical; }
+  .aw-code-input, .aw-code-block { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.8rem; }
   .aw-code-block {
     margin: 0;
-    padding: 12px;
-    border-radius: 10px;
-    background: var(--aw-porcelain);
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
     border: 1px solid var(--aw-border);
     overflow-x: auto;
   }
-  .aw-fieldset { border: 1px solid var(--aw-border); border-radius: 12px; padding: 14px 16px; margin: 0; }
-  .aw-size-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .aw-size-chip, .aw-checkbox-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.84rem;
-    cursor: pointer;
-  }
-  .aw-size-chip {
-    padding: 6px 11px;
-    border-radius: 8px;
+  .aw-fieldset {
     border: 1px solid var(--aw-border);
-    background: var(--aw-porcelain);
+    border-radius: 18px;
+    padding: 16px 18px;
+    margin: 0;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
   }
-  .aw-filter-bar, .aw-inline-form, .aw-report-actions, .aw-form-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .aw-media-section { display: flex; flex-direction: column; gap: 12px; }
-  .aw-subsection-title { margin: 0; font-size: 0.95rem; font-weight: 600; }
-  .aw-dropzone {
-    padding: 18px;
+  .aw-size-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .aw-size-chip, .aw-checkbox-inline { display: inline-flex; align-items: center; gap: 7px; font-size: 0.85rem; cursor: pointer; color: var(--aw-espresso); }
+  .aw-size-chip {
+    padding: 8px 14px;
     border-radius: 12px;
-    border: 1px dashed var(--aw-stone);
-    background: var(--aw-porcelain);
+    border: 1px solid var(--aw-border);
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
+    font-weight: 600;
+  }
+  .aw-size-chip:has(input:checked) {
+    box-shadow: var(--aw-shadow-inset);
+    border-color: var(--aw-gold);
+    color: var(--aw-wine);
+  }
+  html[data-theme="dark"] .aw-size-chip:has(input:checked) { color: var(--aw-gold); }
+  .aw-filter-bar, .aw-inline-form, .aw-report-actions, .aw-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .aw-media-section { display: flex; flex-direction: column; gap: 14px; }
+  .aw-subsection-title { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--aw-espresso); }
+  .aw-dropzone {
+    padding: 20px;
+    border-radius: 18px;
+    border: 1.5px dashed var(--aw-gold);
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
   }
   .aw-dropzone-inner { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-  .aw-report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+  .aw-report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
   .aw-role-check-list { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; }
   .aw-form-feedback {
-    padding: 10px 14px;
-    border-radius: 10px;
-    border: 1px solid rgba(155, 44, 44, 0.28);
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(142, 37, 37, 0.3);
     background: var(--aw-danger-soft);
     color: var(--aw-danger);
     font-size: 0.86rem;
   }
 
+  /* Segmented Model Mode Toggle & Multi-Color Swatch Builder */
+  .aw-model-mode-bar { display: flex; flex-direction: column; gap: 10px; }
+  .aw-segmented-toggle {
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 16px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
+    border: 1px solid var(--aw-border);
+    max-width: 480px;
+  }
+  .aw-segmented-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--aw-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
+  }
+  .aw-segmented-btn.is-active,
+  .aw-segmented-btn[aria-pressed="true"] {
+    background: linear-gradient(145deg, #6B1F3A, #5A1830);
+    color: #FFFCF8;
+    box-shadow: var(--aw-btn-wine-shadow);
+    border-color: rgba(197, 154, 75, 0.3);
+  }
+  .aw-color-palette-builder { display: flex; flex-direction: column; gap: 14px; }
+  .aw-color-rows { display: flex; flex-direction: column; gap: 10px; }
+  .aw-color-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
+    border: 1px solid var(--aw-border);
+  }
+  .aw-color-row-swatch { display: inline-flex; align-items: center; gap: 8px; }
+
+  /* Boutique Manager View */
+  .aw-boutique-room-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .aw-boutique-room-preview {
+    border-radius: 18px;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    background: var(--aw-surface-alt);
+    box-shadow: var(--aw-shadow-inset);
+    border: 1px solid var(--aw-border);
+  }
+  .aw-boutique-room-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .aw-boutique-items-list { display: flex; flex-direction: column; gap: 16px; }
+  .aw-boutique-item-card {
+    padding: 18px;
+    border-radius: 18px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-raised-sm);
+    border: 1px solid var(--aw-border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .aw-boutique-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--aw-border);
+  }
+  .aw-boutique-item-controls {
+    display: grid;
+    grid-template-columns: 110px minmax(180px, 1fr);
+    gap: 12px;
+  }
+  .aw-boutique-media-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .aw-boutique-media-box {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
+    border: 1px solid var(--aw-border);
+  }
+  .aw-boutique-thumb {
+    width: 64px;
+    height: 84px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: var(--aw-surface-alt);
+    flex-shrink: 0;
+    border: 1px solid var(--aw-border);
+  }
+  .aw-boutique-thumb--hanger { object-fit: contain; padding: 4px; }
+  .aw-boutique-media-inputs { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+  .aw-neo-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--aw-espresso);
+  }
+  .aw-neo-switch input {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 48px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--aw-surface);
+    box-shadow: var(--aw-shadow-inset);
+    border: 1px solid var(--aw-border);
+    position: relative;
+    cursor: pointer;
+    transition: background-color 180ms ease;
+    flex-shrink: 0;
+  }
+  .aw-neo-switch input::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--aw-muted);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    transition: transform 180ms ease, background-color 180ms ease;
+  }
+  .aw-neo-switch input:checked {
+    background: var(--aw-wine);
+    border-color: var(--aw-gold);
+  }
+  .aw-neo-switch input:checked::after {
+    transform: translateX(22px);
+    background: #E4C48B;
+  }
+  html[dir="rtl"] .aw-neo-switch input:checked::after {
+    transform: translateX(-22px);
+  }
+
   @media (max-width: 1024px) {
     .aw-admin-layout { grid-template-columns: 1fr; }
-    .aw-grid-2, .aw-form-grid { grid-template-columns: 1fr; }
+    .aw-grid-2, .aw-form-grid, .aw-boutique-room-grid, .aw-boutique-media-grid { grid-template-columns: 1fr; }
     .aw-topbar, .aw-main { padding-inline: 18px; }
   }
   @media (max-width: 768px) {
@@ -951,14 +1215,17 @@ const ADMIN_LUXURY_STYLES = `
       min-height: 44px;
     }
     .aw-btn, .aw-btn--sm, .aw-btn--xs { min-height: 44px; }
+    .aw-color-row { grid-template-columns: 1fr; }
+    .aw-boutique-item-controls { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
-    .aw-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .aw-kpi-card { padding: 14px 12px; }
+    .aw-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .aw-kpi-card { padding: 14px 12px; border-radius: 16px; }
     .aw-kpi-value { font-size: 1.2rem; }
     .aw-topbar { padding: 12px 14px; }
     .aw-main { padding: 16px 12px 44px; gap: 16px; }
-    .aw-card { padding: 16px 14px; }
+    .aw-card { padding: 18px 14px; border-radius: 18px; }
+    .aw-segmented-toggle { grid-template-columns: 1fr; max-width: 100%; }
   }
   @media (prefers-reduced-motion: reduce) {
     .aw-body * { transition-duration: 0.01ms !important; }
@@ -992,9 +1259,10 @@ export function renderAdminLoginPage({ locale = "ar", csrfToken = "" } = {}) {
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(t(loc, "تسجيل دخول الإدارة — عفاف الأصلي", "Connexion Administration — AFAF EL ASLI"))}</title>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4" />
+  <script src="/assets/theme-init.js?v=10"></script>
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=10" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=8" defer></script>
+  <script src="/assets/atelier-client.js?v=10" defer></script>
 </head>
 <body class="aw-body aw-admin-login-page">
   <main class="aw-login-shell" aria-label="${escapeHtml(t(loc, "بوابة الإدارة", "Portail d'administration"))}">
@@ -1052,6 +1320,11 @@ export function renderAdminLoginPage({ locale = "ar", csrfToken = "" } = {}) {
           ${icon("globe")}
           <span>${loc === "ar" ? "Français" : "العربية"}</span>
         </a>
+        <button type="button" class="aw-btn aw-btn--soft aw-btn--xs theme-toggle-btn" data-theme-toggle aria-label="${escapeHtml(t(loc, "تبديل الوضع الداكن والفاتح", "Basculer mode sombre / clair"))}">
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <span>${escapeHtml(t(loc, "المظهر", "Thème"))}</span>
+        </button>
         <a class="aw-link" href="/${loc}">${escapeHtml(t(loc, "العودة إلى المتجر", "Retour à la boutique"))}</a>
       </div>
     </section>
@@ -1095,6 +1368,7 @@ export function renderAdminShell({
       fr: "Catalog & Experience",
       items: [
         { key: "products", href: `/admin/products?locale=${loc}`, ar: "المنتجات", fr: "Produits", icon: "products", perm: PERMISSIONS.PRODUCTS_READ },
+        { key: "boutique", href: `/admin/boutique?locale=${loc}`, ar: "البوتيك التفاعلي", fr: "Showroom Boutique", icon: "sparkles", perm: PERMISSIONS.PRODUCTS_WRITE },
         { key: "inventory", href: `/admin/inventory?locale=${loc}`, ar: "المخزون", fr: "Inventaire", icon: "inventory", perm: PERMISSIONS.INVENTORY_READ },
         { key: "customers", href: `/admin/customers?locale=${loc}`, ar: "العملاء", fr: "Clients", icon: "customers", perm: PERMISSIONS.CUSTOMERS_READ },
         { key: "reviews", href: `/admin/reviews?locale=${loc}`, ar: "التقييمات", fr: "Avis clients", icon: "reviews", perm: PERMISSIONS.REVIEWS_MODERATE },
@@ -1148,15 +1422,16 @@ export function renderAdminShell({
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(resolvedTitle)} — AFAF EL ASLI</title>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=4" />
+  <script src="/assets/theme-init.js?v=10"></script>
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=10" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=8" defer></script>
+  <script src="/assets/atelier-client.js?v=10" defer></script>
 </head>
 <body class="aw-body aw-admin-body">
   <a class="aw-skip-link" href="#admin-main-content">${escapeHtml(t(loc, "تخطي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
   <div class="aw-admin-layout">
     <div class="aw-sidebar-backdrop" data-admin-sidebar-backdrop aria-hidden="true"></div>
-    <aside id="aw-admin-sidebar" class="aw-sidebar" data-admin-sidebar style="background:#FFFCF8" aria-label="${escapeHtml(t(loc, "قائمة الإدارة", "Navigation Administration"))}">
+    <aside id="aw-admin-sidebar" class="aw-sidebar" data-admin-sidebar aria-label="${escapeHtml(t(loc, "قائمة الإدارة", "Navigation Administration"))}">
       <div class="aw-sidebar-brand">
         <div class="aw-sidebar-brand-row">
           <a class="aw-brand-lockup aw-brand-lockup--logo-only" href="/admin/dashboard?locale=${loc}" aria-label="AFAF EL ASLI">
@@ -1205,6 +1480,11 @@ export function renderAdminShell({
           </div>
         </div>
         <div class="aw-topbar-meta">
+          <button type="button" class="aw-btn aw-btn--soft aw-btn--sm theme-toggle-btn" data-theme-toggle aria-label="${escapeHtml(t(loc, "تبديل الوضع الداكن والفاتح", "Basculer mode sombre / clair"))}">
+            <svg class="theme-icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <span>${escapeHtml(t(loc, "المظهر", "Thème"))}</span>
+          </button>
           <a class="aw-btn aw-btn--soft aw-btn--sm" href="/${loc}" target="_blank" rel="noopener noreferrer">
             ${icon("globe")}
             <span>${escapeHtml(t(loc, "عرض المتجر", "Voir la boutique"))}</span>
@@ -1253,6 +1533,7 @@ export function renderAdminDashboardView({ locale = "ar", summary = {}, actor = 
   const quickLinks = [
     { href: `/admin/orders?locale=${loc}`, ar: "إدارة الطلبات وتأكيد COD", fr: "Gérer les commandes & COD", icon: "orders", perm: PERMISSIONS.ORDERS_READ },
     { href: `/admin/products?locale=${loc}`, ar: "إدارة المنتجات والوسائط", fr: "Gérer les produits & médias", icon: "products", perm: PERMISSIONS.PRODUCTS_READ },
+    { href: `/admin/boutique?locale=${loc}`, ar: "إدارة البوتيك التفاعلي", fr: "Gérer le Showroom Boutique", icon: "sparkles", perm: PERMISSIONS.PRODUCTS_WRITE },
     { href: `/admin/inventory?locale=${loc}`, ar: "تعديل المخزون وSKUs", fr: "Ajuster les stocks SKU", icon: "inventory", perm: PERMISSIONS.INVENTORY_READ },
     { href: `/admin/shipments?locale=${loc}`, ar: "تتبع الشحنات والناقلين", fr: "Suivre les expéditions", icon: "shipments", perm: PERMISSIONS.ORDERS_READ },
     { href: `/admin/reviews?locale=${loc}`, ar: "مراجعة تقييمات العملاء", fr: "Modérer les avis clients", icon: "reviews", perm: PERMISSIONS.REVIEWS_MODERATE },
@@ -1457,7 +1738,7 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
             <div class="aw-field">
               <label class="aw-label" for="prod-category">${escapeHtml(t(loc, "الفئة", "Catégorie"))}</label>
               <select id="prod-category" class="aw-select" name="categorySlug" data-category-selector required>
-                <option value="abayas">${escapeHtml(t(loc, "عبايات (مقاسات 40–52)", "Abayas (tailles 40–52)"))}</option>
+                <option value="abayas">${escapeHtml(t(loc, "عبايات (مقاسات 42–52)", "Abayas (tailles 42–52)"))}</option>
                 <option value="hijabs">${escapeHtml(t(loc, "حجابات (مقاس موحّد — بدون مقاسات عباية)", "Hijabs (taille unique — tailles Abaya désactivées)"))}</option>
               </select>
             </div>
@@ -1465,6 +1746,51 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
             <div class="aw-field">
               <label class="aw-label" for="prod-price-dzd">${escapeHtml(t(loc, "السعر بالدينار الجزائري (عدد صحيح DZD)", "Prix en Dinars Algériens (entier DZD)"))}</label>
               <input id="prod-price-dzd" class="aw-input" type="number" name="priceDzd" min="100" step="1" inputmode="numeric" required placeholder="12500" />
+            </div>
+          </div>
+
+          <div class="aw-fieldset aw-model-mode-bar" data-model-selector-group>
+            <span class="aw-label">${escapeHtml(t(loc, "الموديل (اختيار موديل موجود أو إنشاء موديل جديد)", "Modèle (existant ou nouveau)"))}</span>
+            <div class="aw-segmented-toggle" data-model-mode role="group" aria-label="${escapeHtml(t(loc, "وضع اختيار الموديل", "Mode de sélection du modèle"))}">
+              <button type="button" class="aw-segmented-btn is-active" data-model-mode-btn="existing" aria-pressed="true">
+                ${escapeHtml(t(loc, "اختيار موديل موجود", "Modèle existant"))}
+              </button>
+              <button type="button" class="aw-segmented-btn" data-model-mode-btn="new" aria-pressed="false">
+                ${escapeHtml(t(loc, "إنشاء موديل جديد", "Nouveau modèle"))}
+              </button>
+            </div>
+            <input type="hidden" name="modelMode" value="existing" data-model-mode-input />
+
+            <div class="aw-form-grid">
+              <div class="aw-field" data-model-existing-wrap>
+                <label class="aw-label" for="prod-model-select">${escapeHtml(t(loc, "الموديلات الموجودة في الكتالوج", "Modèles existants au catalogue"))}</label>
+                <select id="prod-model-select" class="aw-select" name="modelNameSelect" data-model-select>
+                  <option value="">${escapeHtml(t(loc, "— اختاري موديلاً موجوداً —", "— Choisir un modèle existant —"))}</option>
+                  ${(() => {
+                    const existingModels = [
+                      ...new Set(
+                        items
+                          .map((item) =>
+                            String(
+                              item.modelName ||
+                                item.model_name ||
+                                item.variants?.[0]?.attributes?.modelName ||
+                                "",
+                            ).trim(),
+                          )
+                          .filter(Boolean),
+                      ),
+                    ];
+                    return existingModels
+                      .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
+                      .join("");
+                  })()}
+                </select>
+              </div>
+              <div class="aw-field" data-model-custom-wrap hidden>
+                <label class="aw-label" for="prod-model-custom">${escapeHtml(t(loc, "اسم الموديل الجديد", "Nom du nouveau modèle"))}</label>
+                <input id="prod-model-custom" class="aw-input" type="text" name="modelNameCustom" placeholder="${escapeHtml(t(loc, "مثال: دونتال ملكي / كيمونو عنبر", "Ex : Dentelle Royale / Kimono Ambre"))}" data-model-custom-input />
+              </div>
             </div>
           </div>
 
@@ -1493,36 +1819,52 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
             </div>
           </div>
 
-          <fieldset class="aw-fieldset aw-color-fieldset">
-            <legend class="aw-label">${escapeHtml(t(loc, "لون القطعة (منتقي الألوان والألوان الجاهزة)", "Couleur de la pièce (sélecteur & nuances atelier)"))}</legend>
-            <div class="aw-color-picker-row">
-              <label class="aw-color-picker-wrap" for="prod-color-hex">
-                <input id="prod-color-hex" class="aw-color-input" type="color" name="colorHex" value="#1A1818" data-color-hex-input />
-                <span class="aw-color-hex-readout" data-color-hex-readout>#1A1818</span>
-              </label>
-              <div class="aw-color-presets" role="group" aria-label="${escapeHtml(t(loc, "ألوان مقترحة", "Nuances suggérées"))}">
-                ${colorPresetsHtml}
+          <fieldset class="aw-fieldset aw-color-fieldset aw-color-palette-builder" data-color-palette-builder>
+            <legend class="aw-label">${escapeHtml(t(loc, "لوحة ألوان الموديل (إضافة عدة ألوان ودرجات الورشة)", "Palette multi-couleurs du modèle (nuances atelier)"))}</legend>
+            <div class="aw-color-presets" role="group" aria-label="${escapeHtml(t(loc, "إضافة سريعة لألوان الورشة", "Ajout rapide des nuances atelier"))}">
+              ${colorPresetsHtml}
+            </div>
+            <div class="aw-color-rows" data-color-rows>
+              <div class="aw-color-row" data-color-row>
+                <label class="aw-color-row-swatch">
+                  <input id="prod-color-hex" class="aw-color-input" type="color" name="colorHex" value="#5A1830" data-color-hex-input data-color-row-hex aria-label="${escapeHtml(t(loc, "رمز اللون", "Couleur Hex"))}" />
+                  <span class="aw-color-hex-readout" data-color-hex-readout data-color-row-hex-label>#5A1830</span>
+                </label>
+                <input id="prod-color-ar" class="aw-input aw-input--sm" type="text" name="colorNameAr" dir="rtl" value="عنابي ملكي" placeholder="${escapeHtml(t(loc, "اسم اللون بالعربية", "Nom (AR)"))}" data-color-row-ar required />
+                <input id="prod-color-fr" class="aw-input aw-input--sm" type="text" name="colorNameFr" dir="ltr" value="Bordeaux Royal" placeholder="${escapeHtml(t(loc, "اسم اللون بالفرنسية", "Nom (FR)"))}" data-color-row-fr required />
+                <button type="button" class="aw-btn aw-btn--danger aw-btn--xs" data-color-row-remove aria-label="${escapeHtml(t(loc, "حذف اللون", "Supprimer la couleur"))}">
+                  ${icon("trash")}
+                </button>
               </div>
             </div>
-            <div class="aw-form-grid aw-color-names-grid">
-              <div class="aw-field">
-                <label class="aw-label" for="prod-color-ar">${escapeHtml(t(loc, "اسم اللون بالعربية", "Nom de la couleur (AR)"))}</label>
-                <input id="prod-color-ar" class="aw-input" type="text" name="colorNameAr" dir="rtl" value="أسود" placeholder="أسود" />
-              </div>
-              <div class="aw-field">
-                <label class="aw-label" for="prod-color-fr">${escapeHtml(t(loc, "اسم اللون بالفرنسية", "Nom de la couleur (FR)"))}</label>
-                <input id="prod-color-fr" class="aw-input" type="text" name="colorNameFr" dir="ltr" value="Noir" placeholder="Noir" />
-              </div>
+            <div class="aw-form-actions">
+              <button type="button" class="aw-btn aw-btn--gold aw-btn--sm" data-color-add-row>
+                ${icon("plus")}
+                <span>${escapeHtml(t(loc, "إضافة لون آخر للموديل", "Ajouter une couleur"))}</span>
+              </button>
             </div>
+            <template data-color-row-template>
+              <div class="aw-color-row" data-color-row>
+                <label class="aw-color-row-swatch">
+                  <input class="aw-color-input" type="color" value="#5A1830" data-color-row-hex aria-label="${escapeHtml(t(loc, "رمز اللون", "Couleur Hex"))}" />
+                  <span class="aw-color-hex-readout" data-color-row-hex-label>#5A1830</span>
+                </label>
+                <input class="aw-input aw-input--sm" type="text" dir="rtl" value="" placeholder="${escapeHtml(t(loc, "اسم اللون بالعربية", "Nom (AR)"))}" data-color-row-ar required />
+                <input class="aw-input aw-input--sm" type="text" dir="ltr" value="" placeholder="${escapeHtml(t(loc, "اسم اللون بالفرنسية", "Nom (FR)"))}" data-color-row-fr required />
+                <button type="button" class="aw-btn aw-btn--danger aw-btn--xs" data-color-row-remove aria-label="${escapeHtml(t(loc, "حذف اللون", "Supprimer la couleur"))}">
+                  ${icon("trash")}
+                </button>
+              </div>
+            </template>
           </fieldset>
 
           <fieldset class="aw-fieldset" data-abaya-sizes-group>
-            <legend class="aw-label">${escapeHtml(t(loc, "مقاسات العباية المتوفرة (40 إلى 52 — تُحفظ المقاسات المحددة فقط)", "Tailles Abaya disponibles (40 à 52 — seules les tailles cochées sont affichées)"))}</legend>
+            <legend class="aw-label">${escapeHtml(t(loc, "المقاسات الجزائرية للعباية (42 إلى 52 — محددة افتراضياً)", "Tailles algériennes Abaya (42 à 52 — cochées par défaut)"))}</legend>
             <div class="aw-size-grid" data-abaya-size-grid>
               ${sizeCheckboxesHtml}
             </div>
             <p class="aw-field-hint" data-hijab-size-notice hidden>
-              ${escapeHtml(t(loc, "مقاسات العباية (40–52) مخفية ومعطّلة تلقائياً لفئة الحجابات.", "Les tailles Abaya (40–52) sont automatiquement masquées et désactivées pour la catégorie Hijabs."))}
+              ${escapeHtml(t(loc, "مقاسات العباية (42–52) مخفية ومعطّلة تلقائياً لفئة الحجابات.", "Les tailles Abaya (42–52) sont automatiquement masquées et désactivées pour la catégorie Hijabs."))}
             </p>
           </fieldset>
 
@@ -1609,7 +1951,7 @@ export function renderAdminProductsView({ locale = "ar", products = [], actor = 
       <div class="aw-card-header">
         <div>
           <h2>${escapeHtml(t(loc, "كتالوج المنتجات", "Catalogue Produits"))}</h2>
-          <p class="aw-muted">${escapeHtml(t(loc, "إدارة العبايات (40–52) والحجابات بالأسعار الجزائرية (DZD).", "Gestion des Abayas (40–52) et Hijabs avec tarification entière en DZD."))}</p>
+          <p class="aw-muted">${escapeHtml(t(loc, "إدارة العبايات (42–52) والحجابات بالأسعار الجزائرية (DZD).", "Gestion des Abayas (42–52) et Hijabs avec tarification entière en DZD."))}</p>
         </div>
         ${
           canWrite
@@ -2192,7 +2534,92 @@ export function renderAdminCmsView({ locale = "ar", pages = [], actor = null } =
       </article>`
     : "";
 
+  const liveCopyEditorHtml = canWrite
+    ? `<section class="aw-section">
+        <article class="aw-card">
+          <div class="aw-card-header">
+            <div>
+              <h2>${escapeHtml(t(loc, "محرر نصوص المتجر المباشر ورقم واتساب", "Éditeur direct des textes boutique & WhatsApp"))}</h2>
+              <p class="aw-muted">${escapeHtml(t(loc, "غيّري العناوين الرئيسية، أزرار التصفح، نص التذييل، ورقم واتساب مباشرة — تظهر التعديلات فوراً على المتجر.", "Modifiez les titres, boutons, pied de page et numéro WhatsApp — publié immédiatement en boutique."))}</p>
+            </div>
+            <span class="aw-badge aw-badge--wine">${escapeHtml(t(loc, "تحديث مباشر", "Mise à jour directe"))}</span>
+          </div>
+          <form class="aw-form" data-storefront-copy-form>
+            <div class="aw-form-grid">
+              <div class="aw-field">
+                <label class="aw-label" for="copy-hero-eyebrow-ar">${escapeHtml(t(loc, "العنوان الصغير العلوي (عربي)", "Surtitre Hero (AR)"))}</label>
+                <input id="copy-hero-eyebrow-ar" class="aw-input" type="text" name="heroEyebrowAr" dir="rtl" placeholder="ورشة عفاف الأصلي · الجزائر" />
+              </div>
+              <div class="aw-field">
+                <label class="aw-label" for="copy-hero-eyebrow-fr">${escapeHtml(t(loc, "العنوان الصغير العلوي (فرنسي)", "Surtitre Hero (FR)"))}</label>
+                <input id="copy-hero-eyebrow-fr" class="aw-input" type="text" name="heroEyebrowFr" dir="ltr" placeholder="Atelier AFAF EL ASLI · Algérie" />
+              </div>
+            </div>
+            <div class="aw-form-grid">
+              <div class="aw-field">
+                <label class="aw-label" for="copy-hero-headline-ar">${escapeHtml(t(loc, "العنوان الرئيسي في الصفحة الأولى (عربي)", "Titre principal Hero (AR)"))}</label>
+                <input id="copy-hero-headline-ar" class="aw-input" type="text" name="heroHeadlineAr" dir="rtl" placeholder="أناقة تنبع من الأصالة" />
+              </div>
+              <div class="aw-field">
+                <label class="aw-label" for="copy-hero-headline-fr">${escapeHtml(t(loc, "العنوان الرئيسي في الصفحة الأولى (فرنسي)", "Titre principal Hero (FR)"))}</label>
+                <input id="copy-hero-headline-fr" class="aw-input" type="text" name="heroHeadlineFr" dir="ltr" placeholder="L'élégance puisée dans l'authenticité" />
+              </div>
+            </div>
+            <div class="aw-form-grid">
+              <div class="aw-field">
+                <label class="aw-label" for="copy-hero-subtitle-ar">${escapeHtml(t(loc, "النص التعريفي تحت العنوان (عربي)", "Sous-titre Hero (AR)"))}</label>
+                <textarea id="copy-hero-subtitle-ar" class="aw-textarea" name="heroSubtitleAr" dir="rtl" rows="2"></textarea>
+              </div>
+              <div class="aw-field">
+                <label class="aw-label" for="copy-hero-subtitle-fr">${escapeHtml(t(loc, "النص التعريفي تحت العنوان (فرنسي)", "Sous-titre Hero (FR)"))}</label>
+                <textarea id="copy-hero-subtitle-fr" class="aw-textarea" name="heroSubtitleFr" dir="ltr" rows="2"></textarea>
+              </div>
+            </div>
+            <div class="aw-form-grid">
+              <div class="aw-field">
+                <label class="aw-label" for="copy-cta-abayas-ar">${escapeHtml(t(loc, "نص زر العبايات (عربي)", "Bouton Abayas (AR)"))}</label>
+                <input id="copy-cta-abayas-ar" class="aw-input" type="text" name="ctaAbayasAr" dir="rtl" placeholder="تصفحي العبايات" />
+              </div>
+              <div class="aw-field">
+                <label class="aw-label" for="copy-cta-abayas-fr">${escapeHtml(t(loc, "نص زر العبايات (فرنسي)", "Bouton Abayas (FR)"))}</label>
+                <input id="copy-cta-abayas-fr" class="aw-input" type="text" name="ctaAbayasFr" dir="ltr" placeholder="Découvrir les Abayas" />
+              </div>
+            </div>
+            <div class="aw-form-grid">
+              <div class="aw-field">
+                <label class="aw-label" for="copy-cta-hijabs-ar">${escapeHtml(t(loc, "نص زر الحجابات (عربي)", "Bouton Hijabs (AR)"))}</label>
+                <input id="copy-cta-hijabs-ar" class="aw-input" type="text" name="ctaHijabsAr" dir="rtl" placeholder="تصفحي الحجابات" />
+              </div>
+              <div class="aw-field">
+                <label class="aw-label" for="copy-cta-hijabs-fr">${escapeHtml(t(loc, "نص زر الحجابات (فرنسي)", "Bouton Hijabs (FR)"))}</label>
+                <input id="copy-cta-hijabs-fr" class="aw-input" type="text" name="ctaHijabsFr" dir="ltr" placeholder="Découvrir les Hijabs" />
+              </div>
+            </div>
+            <div class="aw-form-grid">
+              <div class="aw-field">
+                <label class="aw-label" for="copy-footer-ar">${escapeHtml(t(loc, "وصف التذييل أسفل الموقع (عربي)", "Texte pied de page (AR)"))}</label>
+                <textarea id="copy-footer-ar" class="aw-textarea" name="footerTaglineAr" dir="rtl" rows="2"></textarea>
+              </div>
+              <div class="aw-field">
+                <label class="aw-label" for="copy-footer-fr">${escapeHtml(t(loc, "وصف التذييل أسفل الموقع (فرنسي)", "Texte pied de page (FR)"))}</label>
+                <textarea id="copy-footer-fr" class="aw-textarea" name="footerTaglineFr" dir="ltr" rows="2"></textarea>
+              </div>
+            </div>
+            <div class="aw-field">
+              <label class="aw-label" for="copy-whatsapp">${escapeHtml(t(loc, "رقم واتساب لزر الاستشارة السريع (بالمفتاح الدولي 213...)", "Numéro WhatsApp (format international 213...) "))}</label>
+              <input id="copy-whatsapp" class="aw-input" type="tel" name="whatsappNumber" dir="ltr" placeholder="213555000000" />
+            </div>
+            <div class="aw-form-feedback" data-storefront-copy-feedback role="alert" aria-live="polite" hidden></div>
+            <div class="aw-form-actions">
+              <button type="submit" class="aw-btn aw-btn--primary aw-btn--sm" data-storefront-copy-save>${escapeHtml(t(loc, "حفظ ونشر النصوص فوراً", "Enregistrer et publier"))}</button>
+            </div>
+          </form>
+        </article>
+      </section>`
+    : "";
+
   return `
+  ${liveCopyEditorHtml}
   <section class="aw-section">
     <div class="aw-card">
       <div class="aw-card-header">
@@ -2547,4 +2974,211 @@ export function renderAdminAuditLogView({ locale = "ar", auditData = {}, actor =
       </div>
     </div>
   </section>`;
+}
+
+// ---------------------------------------------------------------------------
+// 16. Admin Boutique Manager View (Showroom Backdrop + Rail Products Manager)
+// ---------------------------------------------------------------------------
+
+export function renderAdminBoutiqueView({ locale = "ar", products = [], boutiqueConfig = {}, actor = null } = {}) {
+  const loc = resolveLocale(locale);
+  const canWrite = can(actor, PERMISSIONS.PRODUCTS_WRITE);
+  const allProducts = normalizeList(products, "products", "items");
+  const publishedProducts = allProducts.filter(
+    (p) => p && String(p.status || "").toUpperCase() === "PUBLISHED",
+  );
+
+  const currentRoomImage =
+    (typeof boutiqueConfig?.roomImage === "string" && boutiqueConfig.roomImage.trim()) ||
+    DEFAULT_BOUTIQUE_ROOM_IMAGE;
+
+  // Map existing boutiqueConfig items by productId or slug
+  const configByKey = new Map();
+  const rawConfigItems = Array.isArray(boutiqueConfig?.items) ? boutiqueConfig.items : [];
+  rawConfigItems.forEach((entry, idx) => {
+    if (!entry || typeof entry !== "object") return;
+    const normalized = { ...entry, _idx: idx };
+    if (entry.productId) configByKey.set(String(entry.productId), normalized);
+    if (entry.slug) configByKey.set(String(entry.slug).toLowerCase(), normalized);
+  });
+
+  const productCardsHtml =
+    publishedProducts.length === 0
+      ? `<div class="aw-empty-state">
+          <span class="aw-empty-icon">${icon("sparkles")}</span>
+          <p class="aw-empty-title">${escapeHtml(t(loc, "لا توجد منتجات منشورة بعد", "Aucun produit publié pour le moment"))}</p>
+          <p class="aw-empty-desc">${escapeHtml(t(loc, "انشري منتجات العبايات أولاً في قسم المنتجات لتظهر هنا على رف البوتيك.", "Publiez vos abayas dans la section Produits pour les afficher sur le portant du showroom."))}</p>
+        </div>`
+      : publishedProducts
+          .map((p, idx) => {
+            const id = String(p.id || p.product_id || "");
+            const slug = String(p.slug || "");
+            const cfg = configByKey.get(id) || configByKey.get(slug.toLowerCase()) || null;
+            const nameAr = p.translations?.ar?.name || p.name_ar || p.nameAr || slug;
+            const nameFr = p.translations?.fr?.name || p.name_fr || p.nameFr || slug;
+            const modelName = p.modelName || p.model_name || p.variants?.[0]?.attributes?.modelName || "";
+            const priceCentimes = p.basePriceCentimes ?? p.base_price_centimes ?? 0;
+
+            const media = Array.isArray(p.media) ? p.media : [];
+            const fallbackModelImg =
+              media.find((m) => m.mediaType === "IMAGE" || m.media_type === "IMAGE")?.url ||
+              media[0]?.url ||
+              `/assets/boutique/model_${idx % 8}.webp`;
+            const fallbackHangerImg =
+              media.find(
+                (m) =>
+                  (m.mediaType === "DETAIL_IMAGE" || m.media_type === "DETAIL_IMAGE") &&
+                  String(m.url || "").includes("abaya_"),
+              )?.url || `/assets/boutique/abaya_${idx % 8}.webp`;
+
+            const enabled = cfg ? cfg.enabled !== false && cfg.showInBoutique !== false : idx < 8;
+            const displayOrder = safeInt(cfg?.displayOrder ?? cfg?.order ?? idx + 1, idx + 1);
+            const rawCat = String(
+              cfg?.category || cfg?.cat || p.variants?.[0]?.attributes?.boutiqueCategory || "classic",
+            ).toLowerCase();
+            const selectedCat = ["lace", "satin", "cape", "classic"].includes(rawCat) ? rawCat : "classic";
+            const modelImage = (cfg?.modelImage && String(cfg.modelImage).trim()) || fallbackModelImg;
+            const hangerImage = (cfg?.hangerImage && String(cfg.hangerImage).trim()) || fallbackHangerImg;
+
+            const catOptionsHtml = BOUTIQUE_CATEGORY_OPTIONS.map(
+              (opt) =>
+                `<option value="${opt.value}"${opt.value === selectedCat ? " selected" : ""}>${escapeHtml(t(loc, opt.ar, opt.fr))}</option>`,
+            ).join("");
+
+            return `<article class="aw-boutique-item-card" data-boutique-item-row data-product-id="${escapeHtml(id)}" data-product-slug="${escapeHtml(slug)}">
+              <div class="aw-boutique-item-head">
+                <div>
+                  <div class="aw-cell-primary">${escapeHtml(loc === "ar" ? nameAr : nameFr)}</div>
+                  <div class="aw-cell-secondary">
+                    ${escapeHtml(loc === "ar" ? nameFr : nameAr)} · <code>${escapeHtml(slug)}</code> · ${escapeHtml(safeMoney(priceCentimes, loc))}
+                    ${modelName ? ` · <span class="aw-badge aw-badge--wine">${escapeHtml(modelName)}</span>` : ""}
+                  </div>
+                </div>
+                <label class="aw-neo-switch">
+                  <input type="checkbox" name="showInBoutique" value="true" data-boutique-item-enabled${enabled ? " checked" : ""}${canWrite ? "" : " disabled"} />
+                  <span>${escapeHtml(t(loc, "إظهار في البوتيك", "Afficher"))}</span>
+                </label>
+              </div>
+
+              <div class="aw-boutique-item-controls">
+                <div class="aw-field">
+                  <label class="aw-label" for="btq-order-${idx}">${escapeHtml(t(loc, "الترتيب", "Ordre"))}</label>
+                  <input id="btq-order-${idx}" class="aw-input aw-input--sm" type="number" min="1" max="99" step="1" name="displayOrder" value="${displayOrder}" data-boutique-item-order${canWrite ? "" : " disabled"} />
+                </div>
+                <div class="aw-field">
+                  <label class="aw-label" for="btq-cat-${idx}">${escapeHtml(t(loc, "تصنيف الرف", "Catégorie du portant"))}</label>
+                  <select id="btq-cat-${idx}" class="aw-select aw-select--sm" name="boutiqueCategory" data-boutique-item-cat${canWrite ? "" : " disabled"}>
+                    ${catOptionsHtml}
+                  </select>
+                </div>
+              </div>
+
+              <div class="aw-boutique-media-grid">
+                <div class="aw-boutique-media-box">
+                  <img class="aw-boutique-thumb" src="${escapeHtml(modelImage)}" alt="${escapeHtml(t(loc, "صورة على العارضة", "Photo sur mannequin"))}" data-boutique-model-preview loading="lazy" />
+                  <div class="aw-boutique-media-inputs">
+                    <label class="aw-label" for="btq-model-url-${idx}">${escapeHtml(t(loc, "صورة العارضة (URL أو رفع)", "Image mannequin (URL ou fichier)"))}</label>
+                    <input id="btq-model-url-${idx}" class="aw-input aw-input--sm" type="text" dir="ltr" name="modelImage" value="${escapeHtml(modelImage)}" data-boutique-model-url${canWrite ? "" : " disabled"} />
+                    ${
+                      canWrite
+                        ? `<input type="file" accept="image/webp,image/png,image/jpeg,image/*" data-boutique-model-file aria-label="${escapeHtml(t(loc, "رفع صورة العارضة", "Téléverser image mannequin"))}" />`
+                        : ""
+                    }
+                  </div>
+                </div>
+
+                <div class="aw-boutique-media-box">
+                  <img class="aw-boutique-thumb aw-boutique-thumb--hanger" src="${escapeHtml(hangerImage)}" alt="${escapeHtml(t(loc, "صورة العلاقة الشفافة", "Image cintre transparent"))}" data-boutique-hanger-preview loading="lazy" />
+                  <div class="aw-boutique-media-inputs">
+                    <label class="aw-label" for="btq-hanger-url-${idx}">${escapeHtml(t(loc, "صورة العلاقة الشفافة (PNG / WebP)", "Image cintre transparent (PNG / WebP)"))}</label>
+                    <input id="btq-hanger-url-${idx}" class="aw-input aw-input--sm" type="text" dir="ltr" name="hangerImage" value="${escapeHtml(hangerImage)}" data-boutique-hanger-url${canWrite ? "" : " disabled"} />
+                    ${
+                      canWrite
+                        ? `<input type="file" accept="image/webp,image/png,image/*" data-boutique-hanger-file aria-label="${escapeHtml(t(loc, "رفع صورة العلاقة", "Téléverser image cintre"))}" />`
+                        : ""
+                    }
+                  </div>
+                </div>
+              </div>
+            </article>`;
+          })
+          .join("");
+
+  return `
+  <form class="aw-form" method="post" action="/api/admin/boutique-config" data-boutique-config-form data-method="PUT" data-endpoint="/api/admin/boutique-config">
+    <section class="aw-section">
+      <article class="aw-card">
+        <div class="aw-card-header">
+          <div class="aw-card-title-row">
+            ${icon("sparkles")}
+            <div>
+              <h2>${escapeHtml(t(loc, "تخصيص خلفية غرفة العرض", "Personnaliser le décor du showroom"))}</h2>
+              <p class="aw-muted">${escapeHtml(t(loc, "اختاري صورة ديكور البوتيك التفاعلي أو ارفعي صورة جديدة (تُحوّل تلقائياً إلى WebP) أو استعيدي ديكور الورشة الافتراضي.", "Personnalisez l'arrière-plan du showroom interactif par fichier (converti en WebP) ou URL, ou restaurez le décor atelier par défaut."))}</p>
+            </div>
+          </div>
+          <a class="aw-btn aw-btn--soft aw-btn--sm" href="/${loc}/boutique" target="_blank" rel="noopener noreferrer">
+            ${icon("globe")}
+            <span>${escapeHtml(t(loc, "معاينة غرفة البوتيك", "Voir le showroom"))}</span>
+          </a>
+        </div>
+
+        <div class="aw-boutique-room-grid">
+          <div class="aw-boutique-room-preview">
+            <img src="${escapeHtml(currentRoomImage)}" alt="${escapeHtml(t(loc, "معاينة خلفية غرفة العرض", "Aperçu du décor du showroom"))}" data-boutique-room-preview />
+          </div>
+          <div class="aw-form">
+            <div class="aw-field">
+              <label class="aw-label" for="boutique-room-url">${escapeHtml(t(loc, "رابط صورة الخلفية (URL أو Data URL)", "URL de l'image de fond (URL ou Data URL)"))}</label>
+              <input id="boutique-room-url" class="aw-input" type="text" dir="ltr" name="roomImage" value="${escapeHtml(currentRoomImage)}" data-boutique-room-url${canWrite ? "" : " disabled"} />
+            </div>
+            ${
+              canWrite
+                ? `<div class="aw-dropzone">
+                    <div class="aw-dropzone-inner">
+                      ${icon("upload")}
+                      <label class="aw-label" for="boutique-room-file">${escapeHtml(t(loc, "رفع صورة ديكور جديدة من جهازك", "Téléverser une nouvelle image de décor"))}</label>
+                      <input id="boutique-room-file" type="file" accept="image/webp,image/png,image/jpeg,image/*" data-boutique-room-file />
+                    </div>
+                  </div>
+                  <div class="aw-form-actions">
+                    <button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-boutique-room-reset data-default-room="${DEFAULT_BOUTIQUE_ROOM_IMAGE}">
+                      ${escapeHtml(t(loc, "استعادة ديكور الورشة الافتراضي", "Restaurer le décor Atelier par défaut"))}
+                    </button>
+                  </div>`
+                : ""
+            }
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="aw-section">
+      <article class="aw-card">
+        <div class="aw-card-header">
+          <div>
+            <h2>${escapeHtml(t(loc, "المنتجات المعروضة على رف البوتيك", "Produits affichés sur le portant"))}</h2>
+            <p class="aw-muted">${escapeHtml(t(loc, `عدد المنتجات المنشورة المتاحة: ${publishedProducts.length} — حدّدي القطع الظاهرة وترتيبها وصورها.`, `${publishedProducts.length} produit(s) publié(s) — activez les pièces visibles, leur ordre et leurs visuels.`))}</p>
+          </div>
+          <span class="aw-badge aw-badge--wine">${escapeHtml(t(loc, "مرتبط بالكتالوج الحي", "Synchronisé au catalogue"))}</span>
+        </div>
+
+        <div class="aw-boutique-items-list" data-boutique-items-list>
+          ${productCardsHtml}
+        </div>
+
+        <div class="aw-form-feedback" data-boutique-feedback data-form-feedback role="alert" aria-live="polite" hidden></div>
+
+        ${
+          canWrite
+            ? `<div class="aw-form-actions">
+                <button type="submit" class="aw-btn aw-btn--primary" data-boutique-save-btn>
+                  ${icon("check")}
+                  <span>${escapeHtml(t(loc, "حفظ وتحديث غرفة البوتيك", "Enregistrer le showroom"))}</span>
+                </button>
+              </div>`
+            : ""
+        }
+      </article>
+    </section>
+  </form>`;
 }

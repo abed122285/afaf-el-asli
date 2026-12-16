@@ -311,19 +311,32 @@ function renderProductCard(product, locale) {
   const uniqueColors = [];
   const seenColors = new Set();
   for (const v of variants) {
-    const cName = v.colorName || v.color_name || v.color;
-    if (cName && !seenColors.has(cName)) {
-      seenColors.add(cName);
-      uniqueColors.push({ name: cName, hex: v.colorHex || v.color_hex || null });
+    const cAr = v.colorNameAr || v.color_name_ar || "";
+    const cFr = v.colorNameFr || v.color_name_fr || "";
+    const cName = v.colorName || v.color_name || v.color || (loc === "fr" ? cFr || cAr : cAr || cFr);
+    const cHex = v.colorHex || v.color_hex || v.attributes?.colorHex || v.attributes?.color_hex || null;
+    const key = (v.colorCode || v.color_code || cName || cHex || "").toString().trim().toLowerCase();
+    if (key && !seenColors.has(key)) {
+      seenColors.add(key);
+      const titleParts = [];
+      if (loc === "fr") {
+        if (cFr) titleParts.push(cFr);
+        if (cAr && cAr !== cFr) titleParts.push(cAr);
+      } else {
+        if (cAr) titleParts.push(cAr);
+        if (cFr && cFr !== cAr) titleParts.push(cFr);
+      }
+      const cTitle = titleParts.length ? titleParts.join(" / ") : (cName || "");
+      uniqueColors.push({ name: cName || cTitle, title: cTitle, hex: cHex });
     }
   }
 
   const swatchesHtml = uniqueColors.length
-    ? `<div class="swatch-row" aria-label="${escapeHtml(pickText(loc, "الألوان المتوفرة", "Couleurs disponibles"))}">${uniqueColors
-        .slice(0, 5)
+    ? `<div class="card-swatches" aria-label="${escapeHtml(pickText(loc, "الألوان المتوفرة", "Couleurs disponibles"))}">${uniqueColors
+        .slice(0, 6)
         .map(
           (c) =>
-            `<span class="color-swatch" title="${escapeHtml(c.name)}"${c.hex ? ` style="background:${escapeHtml(sanitizeHexColor(c.hex))}"` : ""}></span>`,
+            `<span class="card-swatch-dot" title="${escapeHtml(c.title || c.name)}" style="background:${escapeHtml(sanitizeHexColor(c.hex))}"></span>`,
         )
         .join("")}</div>`
     : "";
@@ -824,23 +837,6 @@ export function renderStorefrontShell({
       "Maison algérienne de mode modeste — abayas et hijabs confectionnés en atelier avec livraison vers 69 wilayas et paiement à la livraison.",
     );
 
-  const rawWaNumber = String(safeCopy.whatsappNumber || process.env.STORE_WHATSAPP_NUMBER || "").replace(/[^0-9]/g, "");
-  const waPrefillText = whatsappProductTitle
-    ? pickText(
-        loc,
-        `السلام عليكم، أريد الاستفسار عن المقاس أو طلب: ${whatsappProductTitle}`,
-        `Bonjour, je souhaite un conseil taille ou commander : ${whatsappProductTitle}`,
-      )
-    : pickText(
-        loc,
-        "السلام عليكم، أحتاج مساعدة في اختيار المقاس أو الطلب من عفاف الأصلي.",
-        "Bonjour, j'ai besoin d'aide pour choisir ma taille ou commander chez AFAF EL ASLI.",
-      );
-  const waHref = rawWaNumber
-    ? `https://wa.me/${rawWaNumber}?text=${encodeURIComponent(waPrefillText)}`
-    : `/${loc}/contact`;
-  const waTargetAttrs = rawWaNumber ? ' target="_blank" rel="noopener noreferrer"' : "";
-
   const { ga4MeasurementId, metaPixelId } = getAnalyticsConfig();
   const analyticsMetaTags = [
     ga4MeasurementId ? `<meta name="afaf-ga4-id" content="${escapeHtml(ga4MeasurementId)}">` : "",
@@ -874,19 +870,20 @@ export function renderStorefrontShell({
   <meta name="twitter:description" content="${escapeHtml(resolvedDescription)}">
   <meta name="twitter:image" content="${escapeHtml(resolvedOgImage)}">
   <script type="application/ld+json">${globalJsonLd}</script>
+  <script src="/assets/theme-init.js?v=10"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/assets/design-tokens.css?v=9">
-  <link rel="stylesheet" href="/assets/rtl.css?v=9">
-  <link rel="stylesheet" href="/assets/components.css?v=9">
+  <link rel="stylesheet" href="/assets/design-tokens.css?v=10">
+  <link rel="stylesheet" href="/assets/rtl.css?v=10">
+  <link rel="stylesheet" href="/assets/components.css?v=10">
   <link rel="stylesheet" href="/assets/vendor/lenis.css">
   <link rel="stylesheet" href="/assets/vendor/photoswipe.css">
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=9">
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=10">
   <script src="/assets/vendor/lenis.min.js" defer></script>
   <script src="/assets/vendor/embla-carousel.umd.js" defer></script>
-  <script src="/assets/atelier-client.js?v=9" defer></script>
-  ${activeNav === "home" ? `<script src="/assets/boutique-client.js?v=1" defer></script>` : ""}
+  <script src="/assets/atelier-client.js?v=10" defer></script>
+  ${activeNav === "home" ? `<script src="/assets/boutique-client.js?v=2" defer></script>` : ""}
 </head>
 <body class="atelier-body" data-locale="${loc}" data-dir="${dir}">
   <div class="scroll-progress-bar" data-scroll-progress aria-hidden="true"></div>
@@ -980,10 +977,6 @@ export function renderStorefrontShell({
       </div>
     </div>
   </footer>
-  <a class="floating-wa-btn" href="${escapeHtml(waHref)}"${waTargetAttrs} data-whatsapp-fab aria-label="${escapeHtml(pickText(loc, "استشارة المقاسات والطلب عبر واتساب", "Conseil taille & commande WhatsApp"))}">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.3-1.65a11.88 11.88 0 0 0 5.76 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.85 9.85 0 0 1-1.52-5.25c0-5.46 4.44-9.9 9.91-9.9 2.65 0 5.14 1.03 7.01 2.91a9.85 9.85 0 0 1 2.9 7c0 5.47-4.44 9.87-9.91 9.87zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
-    <span class="floating-wa-label">${escapeHtml(pickText(loc, "استشارة المقاس", "Aide taille"))}</span>
-  </a>
   <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>`;
@@ -992,7 +985,7 @@ export function renderStorefrontShell({
 /**
  * 2. Homepage
  */
-export function renderHomepage({ locale = "ar", products = [], featuredCategories = [], copyOverrides = {}, railItems = [] } = {}) {
+export function renderHomepage({ locale = "ar", products = [], featuredCategories = [], copyOverrides = {}, railItems = [], roomImage = "" } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
   const safeProducts = Array.isArray(products) ? products : [];
@@ -1116,7 +1109,7 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
     </div>
   </section>
 
-  ${Array.isArray(railItems) && railItems.length ? renderHomepageBoutiquePortal({ locale: loc, railItems }) : ""}
+  ${Array.isArray(railItems) && railItems.length ? renderHomepageBoutiquePortal({ locale: loc, railItems, roomImage }) : ""}
 
   <section class="brand-story-strip" aria-label="${escapeHtml(pickText(loc, "التزامات الورشة", "Engagements de l'atelier"))}">
     <div class="container story-strip-grid">
@@ -1520,11 +1513,18 @@ export function renderProductDetailPage({
   const enrichedVariants = safeVariants.map((v) => {
     const qty = resolveVariantStock(v, stockByVariant);
     const active = v.isActive !== false;
+    const cAr = v.colorNameAr || v.color_name_ar || "";
+    const cFr = v.colorNameFr || v.color_name_fr || "";
+    const resolvedColorName = v.colorName || v.color_name || v.color || (loc === "fr" ? cFr || cAr : cAr || cFr);
     return {
       id: v.id ?? v.variantId ?? v.sku ?? "",
       sku: v.sku || "",
-      colorName: v.colorName || v.color_name || v.color || "",
-      colorHex: v.colorHex || v.color_hex || "",
+      colorCode: v.colorCode || v.color_code || "",
+      colorName: resolvedColorName,
+      colorNameAr: cAr,
+      colorNameFr: cFr,
+      colorHex: v.colorHex || v.color_hex || v.attributes?.colorHex || v.attributes?.color_hex || "",
+      imageUrl: v.imageUrl || v.image_url || v.attributes?.imageUrl || v.attributes?.image_url || "",
       abayaSize: isAbaya ? (v.abayaSize ?? v.abaya_size ?? null) : null,
       fabric: v.fabric || v.attributes?.fabric || "",
       priceFormatted:
@@ -1557,6 +1557,8 @@ export function renderProductDetailPage({
       ...img,
       url: img.url || img.storageKey || img.storage_key || "",
       alt: img.alt || (loc === "fr" ? img.altFr || img.altAr : img.altAr || img.altFr) || name,
+      colorTag: img.colorCode || img.color_code || img.colorName || img.color_name || img.attributes?.colorCode || img.attributes?.colorName || "",
+      variantId: img.variantId || img.variant_id || "",
     }))
     .filter((img) => Boolean(img.url));
 
@@ -1588,7 +1590,8 @@ export function renderProductDetailPage({
                   idx === 0
                     ? 'fetchpriority="high" decoding="async" data-gallery-main-img'
                     : 'loading="lazy" decoding="async"';
-                return `<div class="embla-slide">
+                const colorTagAttr = img.colorTag ? ` data-color-tag="${escapeHtml(String(img.colorTag))}"` : "";
+                return `<div class="embla-slide"${colorTagAttr}>
                   <a class="pdp-gallery-zoom-link" href="${escapeHtml(img.url)}" data-pswp-width="${imgW}" data-pswp-height="${imgH}" target="_blank" rel="noopener noreferrer">
                     <img class="product-gallery-img" src="${escapeHtml(img.url)}" alt="${escapeHtml(img.alt || name)}" width="${imgW}" height="${imgH}" ${priorityAttrs}>
                   </a>
@@ -1607,7 +1610,7 @@ export function renderProductDetailPage({
     ? `<div class="product-thumbs">${images
         .map(
           (img, idx) =>
-            `<button type="button" class="product-thumb${idx === 0 ? " active" : ""}" data-gallery-thumb="${escapeHtml(img.url)}" data-embla-index="${idx}" aria-label="${escapeHtml(pickText(loc, `صورة ${idx + 1}`, `Image ${idx + 1}`))}">
+            `<button type="button" class="product-thumb${idx === 0 ? " active" : ""}" data-gallery-thumb="${escapeHtml(img.url)}" data-embla-index="${idx}"${img.colorTag ? ` data-color-tag="${escapeHtml(String(img.colorTag))}"` : ""} aria-label="${escapeHtml(pickText(loc, `صورة ${idx + 1}`, `Image ${idx + 1}`))}">
               <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.alt || name)}" width="120" height="160" loading="lazy" decoding="async">
             </button>`,
         )
@@ -1663,20 +1666,42 @@ export function renderProductDetailPage({
   // Unique colors from active variants
   const colorMap = new Map();
   for (const v of activeVariants) {
-    if (v.colorName && !colorMap.has(v.colorName)) {
-      colorMap.set(v.colorName, { hex: v.colorHex, variant: v });
+    const cName = v.colorName || (loc === "fr" ? v.colorNameFr || v.colorNameAr : v.colorNameAr || v.colorNameFr);
+    if (cName && !colorMap.has(cName)) {
+      const matchedImg =
+        v.imageUrl ||
+        images.find((img) => {
+          const tag = String(img.colorTag || "").trim().toLowerCase();
+          if (!tag) return false;
+          return (
+            tag === String(v.colorCode || "").trim().toLowerCase() ||
+            tag === cName.trim().toLowerCase() ||
+            tag === String(v.colorNameFr || "").trim().toLowerCase() ||
+            tag === String(v.colorNameAr || "").trim().toLowerCase()
+          );
+        })?.url ||
+        "";
+      colorMap.set(cName, {
+        hex: v.colorHex,
+        code: v.colorCode,
+        imageUrl: matchedImg,
+        variant: v,
+      });
     }
   }
   const colorSwatchesHtml = colorMap.size
-    ? `<div class="field-block">
-        <div class="field-label"><span>${escapeHtml(pickText(loc, "اللون", "Couleur"))}</span><span data-selected-color-label>${escapeHtml(firstInStock?.colorName || "")}</span></div>
-        <div class="option-row" role="radiogroup" aria-label="${escapeHtml(pickText(loc, "اختيار اللون", "Choix de la couleur"))}">
+    ? `<div class="field-block" data-pdp-color-selector>
+        <div class="field-label">
+          <span>${escapeHtml(pickText(loc, "اللون", "Couleur"))}</span>
+          <span class="selected-color-name" data-selected-color-label>${escapeHtml(firstInStock?.colorName || "")}</span>
+        </div>
+        <div class="swatch-group" role="radiogroup" aria-label="${escapeHtml(pickText(loc, "اختيار اللون", "Choix de la couleur"))}">
           ${Array.from(colorMap.entries())
             .map(([cName, meta], idx) => {
               const isSelected = firstInStock ? firstInStock.colorName === cName : idx === 0;
-              return `<button type="button" class="swatch-choice${isSelected ? " active" : ""}" data-color-option="${escapeHtml(cName)}" data-variant-btn data-variant-group="color" data-variant-id="${escapeHtml(String(meta.variant?.id || ""))}" data-price="${escapeHtml(meta.variant?.priceFormatted || priceText)}" aria-pressed="${isSelected ? "true" : "false"}">
-                ${meta.hex ? `<span class="color-swatch" style="background:${escapeHtml(sanitizeHexColor(meta.hex))}"></span>` : ""}
-                <span>${escapeHtml(cName)}</span>
+              const safeHex = sanitizeHexColor(meta.hex);
+              return `<button type="button" class="color-swatch-btn${isSelected ? " is-active active" : ""}" data-color-option="${escapeHtml(cName)}" data-color-code="${escapeHtml(meta.code || "")}" data-color-hex="${escapeHtml(safeHex)}"${meta.imageUrl ? ` data-color-image="${escapeHtml(meta.imageUrl)}"` : ""} data-variant-btn data-variant-group="color" data-variant-id="${escapeHtml(String(meta.variant?.id || ""))}" data-price="${escapeHtml(meta.variant?.priceFormatted || priceText)}" title="${escapeHtml(cName)}" aria-label="${escapeHtml(cName)}" aria-pressed="${isSelected ? "true" : "false"}">
+                <span class="color-swatch-circle" style="background:${escapeHtml(safeHex)}"></span>
               </button>`;
             })
             .join("")}
@@ -1689,23 +1714,45 @@ export function renderProductDetailPage({
     ? ABAYA_SIZES.filter((sz) => activeVariants.some((v) => Number(v.abayaSize) === sz))
     : [];
 
+  const pdpSizeAssistantToggleHtml = `<button type="button" class="pdp-size-toggle-btn" data-pdp-size-toggle aria-expanded="false" aria-controls="pdp-size-assistant-panel">${escapeHtml(pickText(loc, "أي مقاس يناسبني؟", "Quelle taille me convient ?"))}</button>`;
+
+  const pdpSizeAssistantPanelHtml = `<div id="pdp-size-assistant-panel" class="pdp-size-panel" data-pdp-size-panel hidden>
+          <div class="pdp-size-panel-grid">
+            <label class="pdp-size-field">
+              <span>${escapeHtml(pickText(loc, "الطول (سم)", "Taille (cm)"))}</span>
+              <input type="number" class="pdp-size-input" data-pdp-size-height value="165" min="140" max="195" step="1" inputmode="numeric">
+            </label>
+            <label class="pdp-size-field">
+              <span>${escapeHtml(pickText(loc, "الوزن (كغ)", "Poids (kg)"))}</span>
+              <input type="number" class="pdp-size-input" data-pdp-size-weight value="65" min="40" max="130" step="1" inputmode="numeric">
+            </label>
+            <button type="button" class="button button-primary pdp-size-calc-btn" data-pdp-size-calc>${escapeHtml(pickText(loc, "اقترح المقاس", "Suggérer ma taille"))}</button>
+          </div>
+          <div class="pdp-size-result" data-pdp-size-result aria-live="polite" hidden></div>
+        </div>`;
+
   const abayaSizeSectionHtml =
     isAbaya && existingAbayaSizes.length > 0
       ? `<div class="field-block" data-abaya-size-selector>
           <div class="field-label">
-            <span>${escapeHtml(pickText(loc, "المقاس (عبايات)", "Taille (Abayas)"))}</span>
-            <button type="button" class="size-guide-link" data-size-guide-open aria-haspopup="dialog" aria-controls="afaf-size-guide-modal">${ICONS.ruler}<span>${escapeHtml(pickText(loc, "دليل المقاسات", "Guide des tailles"))}</span></button>
+            <span>${escapeHtml(pickText(loc, "اختاري المقاس الجزائري", "Choisissez votre taille (Abayas)"))}</span>
+            <div class="size-label-actions">
+              ${pdpSizeAssistantToggleHtml}
+              <button type="button" class="size-guide-link" data-size-guide-open aria-haspopup="dialog" aria-controls="afaf-size-guide-modal">${ICONS.ruler}<span>${escapeHtml(pickText(loc, "دليل المقاسات", "Guide des tailles"))}</span></button>
+            </div>
           </div>
+          ${pdpSizeAssistantPanelHtml}
           <div class="option-row" role="radiogroup" aria-label="${escapeHtml(pickText(loc, "اختيار مقاس العباية", "Choix de la taille d'abaya"))}">
             ${existingAbayaSizes
               .map((sz) => {
                 const matchingVariant =
+                  activeVariants.find((v) => Number(v.abayaSize) === sz && v.colorName === firstInStock?.colorName && v.inStock) ||
                   activeVariants.find((v) => Number(v.abayaSize) === sz && v.inStock) ||
                   activeVariants.find((v) => Number(v.abayaSize) === sz);
                 const isAvailable = Boolean(matchingVariant && matchingVariant.inStock);
                 const isSelected = firstInStock && Number(firstInStock.abayaSize) === sz;
                 const vStockLabel = formatCleanStockBadge(loc, isAvailable, matchingVariant?.availableQuantity || 0);
-                return `<button type="button" class="size-choice${isSelected ? " active" : ""}" data-size-option="${sz}" data-variant-id="${escapeHtml(String(matchingVariant?.id || ""))}" data-price="${escapeHtml(matchingVariant?.priceFormatted || priceText)}" data-stock="${escapeHtml(String(matchingVariant?.availableQuantity ?? 0))}" data-stock-label="${escapeHtml(vStockLabel)}"${!isAvailable ? " disabled" : ""} aria-pressed="${isSelected ? "true" : "false"}">${sz}</button>`;
+                return `<button type="button" class="size-choice${isSelected ? " is-active active" : ""}" data-size-option="${sz}" data-variant-id="${escapeHtml(String(matchingVariant?.id || ""))}" data-price="${escapeHtml(matchingVariant?.priceFormatted || priceText)}" data-stock="${escapeHtml(String(matchingVariant?.availableQuantity ?? 0))}" data-stock-label="${escapeHtml(vStockLabel)}"${!isAvailable ? " disabled" : ""} aria-pressed="${isSelected ? "true" : "false"}">${sz}</button>`;
               })
               .join("")}
           </div>
@@ -1713,11 +1760,30 @@ export function renderProductDetailPage({
       : isAbaya
         ? `<div class="field-block" data-abaya-size-selector>
             <div class="field-label">
-              <span>${escapeHtml(pickText(loc, "المقاس (عبايات)", "Taille (Abayas)"))}</span>
-              <button type="button" class="size-guide-link" data-size-guide-open aria-haspopup="dialog" aria-controls="afaf-size-guide-modal">${ICONS.ruler}<span>${escapeHtml(pickText(loc, "دليل المقاسات", "Guide des tailles"))}</span></button>
+              <span>${escapeHtml(pickText(loc, "اختاري المقاس الجزائري", "Choisissez votre taille (Abayas)"))}</span>
+              <div class="size-label-actions">
+                ${pdpSizeAssistantToggleHtml}
+                <button type="button" class="size-guide-link" data-size-guide-open aria-haspopup="dialog" aria-controls="afaf-size-guide-modal">${ICONS.ruler}<span>${escapeHtml(pickText(loc, "دليل المقاسات", "Guide des tailles"))}</span></button>
+              </div>
             </div>
+            ${pdpSizeAssistantPanelHtml}
           </div>`
         : "";
+
+  const variantMatrixJson = JSON.stringify(
+    activeVariants.map((v) => ({
+      id: String(v.id || ""),
+      colorName: v.colorName || "",
+      colorCode: v.colorCode || "",
+      colorHex: v.colorHex ? sanitizeHexColor(v.colorHex) : "",
+      abayaSize: v.abayaSize != null ? String(v.abayaSize) : "",
+      priceFormatted: v.priceFormatted || priceText,
+      availableQuantity: v.availableQuantity,
+      inStock: v.inStock,
+      stockLabel: formatCleanStockBadge(loc, v.inStock, v.availableQuantity),
+      imageUrl: v.imageUrl || "",
+    })),
+  );
 
   const sizeGuideRows = [
     { size: "40", chest: "90 – 94", hips: "98 – 102", length: "138 – 140" },
@@ -1920,7 +1986,7 @@ export function renderProductDetailPage({
     "@graph": [productSchema, breadcrumbSchema],
   });
 
-  return `<section class="section" data-product-detail data-pdp-root data-product-id="${escapeHtml(String(productId))}" data-category="${categorySlug}">
+  return `<section class="section" data-product-detail data-pdp-root data-product-id="${escapeHtml(String(productId))}" data-category="${categorySlug}" data-variants-json="${escapeHtml(variantMatrixJson)}">
     <script type="application/ld+json">${pdpJsonLd}</script>
     <div class="container">
       <nav class="breadcrumb" aria-label="${escapeHtml(pickText(loc, "مسار التنقل", "Fil d'Ariane"))}">

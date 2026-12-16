@@ -408,6 +408,104 @@
      ------------------------------------------------------------------------ */
 
   function initPdpInteractions() {
+    function parseVariantMatrix(scope) {
+      var root = scope && scope.hasAttribute && scope.hasAttribute("data-variants-json")
+        ? scope
+        : document.querySelector("[data-pdp-root][data-variants-json]");
+      if (!root) return [];
+      try {
+        var parsed = JSON.parse(root.getAttribute("data-variants-json") || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_e) {
+        return [];
+      }
+    }
+
+    function applySelectedVariantUi(scope, variantId, priceAttr, stockAttr, stockLabel) {
+      var variantInput = scope.querySelector("[data-variant-input]") || scope.querySelector('input[name="variantId"]');
+      if (variantInput && variantId) {
+        variantInput.value = variantId;
+      }
+
+      if (variantId) {
+        var allAddBtns = document.querySelectorAll("[data-add-to-cart]");
+        for (var a = 0; a < allAddBtns.length; a += 1) {
+          allAddBtns[a].setAttribute("data-variant-id", variantId);
+          allAddBtns[a].disabled = false;
+        }
+      }
+
+      var priceTarget = scope.querySelector("[data-variant-price]");
+      if (priceTarget && priceAttr) {
+        priceTarget.textContent = priceAttr;
+      }
+
+      var stockTarget = scope.querySelector("[data-variant-stock]");
+      if (stockTarget && (stockAttr !== null || stockLabel)) {
+        var qty = stockAttr !== null ? Number(stockAttr) : null;
+        stockTarget.classList.remove("is-in-stock", "is-low-stock", "is-out-of-stock");
+        if (qty !== null && qty <= 0) {
+          stockTarget.classList.add("is-out-of-stock");
+        } else if (qty !== null && qty <= 3) {
+          stockTarget.classList.add("is-low-stock");
+        } else {
+          stockTarget.classList.add("is-in-stock");
+        }
+        if (stockLabel) {
+          stockTarget.textContent = stockLabel;
+        }
+      }
+
+      var stickyBar = document.querySelector(".pdp-sticky-bar, [data-pdp-sticky-bar]");
+      if (stickyBar) {
+        var stickyPrice = stickyBar.querySelector("[data-variant-price], .pdp-sticky-bar-price");
+        if (stickyPrice && priceAttr) {
+          stickyPrice.textContent = priceAttr;
+        }
+        var stickyCta = stickyBar.querySelector("[data-add-to-cart]");
+        if (stickyCta && variantId) {
+          stickyCta.setAttribute("data-variant-id", variantId);
+        }
+      }
+    }
+
+    function switchPdpHeroForColor(scope, colorName, colorCode, explicitImageUrl) {
+      var targetCode = String(colorCode || "").trim().toLowerCase();
+      var targetName = String(colorName || "").trim().toLowerCase();
+      var thumbs = scope.querySelectorAll("[data-gallery-thumb]");
+      var matchedThumb = null;
+
+      for (var t = 0; t < thumbs.length; t += 1) {
+        var th = thumbs[t];
+        var thUrl = th.getAttribute("data-gallery-thumb") || "";
+        var thTag = String(th.getAttribute("data-color-tag") || "").trim().toLowerCase();
+        if (explicitImageUrl && thUrl === explicitImageUrl) {
+          matchedThumb = th;
+          break;
+        }
+        if (thTag && ((targetCode && thTag === targetCode) || (targetName && thTag === targetName))) {
+          matchedThumb = th;
+          break;
+        }
+      }
+
+      if (matchedThumb) {
+        matchedThumb.click();
+        return;
+      }
+
+      if (explicitImageUrl) {
+        var mainImg = scope.querySelector("[data-gallery-main-img]") || scope.querySelector(".product-gallery-img");
+        if (mainImg) {
+          mainImg.setAttribute("src", explicitImageUrl);
+          var zoomLink = mainImg.closest("a.pdp-gallery-zoom-link");
+          if (zoomLink) {
+            zoomLink.setAttribute("href", explicitImageUrl);
+          }
+        }
+      }
+    }
+
     var variantButtons = document.querySelectorAll("[data-variant-btn], [data-size-option]");
     for (var i = 0; i < variantButtons.length; i += 1) {
       variantButtons[i].addEventListener("click", function (ev) {
@@ -416,6 +514,7 @@
         var scope = btn.closest("[data-pdp-root], .product-layout, main") || document;
         var groupName = btn.getAttribute("data-variant-group");
         var isSizeOption = btn.hasAttribute("data-size-option");
+        var isColorOption = btn.hasAttribute("data-color-option") || groupName === "color";
         var siblings = isSizeOption
           ? scope.querySelectorAll("[data-size-option]")
           : groupName
@@ -429,55 +528,96 @@
         btn.classList.add("is-active", "active");
         btn.setAttribute("aria-pressed", "true");
 
+        var matrix = parseVariantMatrix(scope);
         var variantId = btn.getAttribute("data-variant-id");
-        var variantInput = scope.querySelector("[data-variant-input]") || scope.querySelector('input[name="variantId"]');
-        if (variantInput && variantId) {
-          variantInput.value = variantId;
-        }
-
-        if (variantId) {
-          var allAddBtns = document.querySelectorAll("[data-add-to-cart]");
-          for (var a = 0; a < allAddBtns.length; a += 1) {
-            allAddBtns[a].setAttribute("data-variant-id", variantId);
-            allAddBtns[a].disabled = false;
-          }
-        }
-
         var priceAttr = btn.getAttribute("data-price");
-        var priceTarget = scope.querySelector("[data-variant-price]");
-        if (priceTarget && priceAttr) {
-          priceTarget.textContent = priceAttr;
-        }
-
         var stockAttr = btn.getAttribute("data-stock");
         var stockLabel = btn.getAttribute("data-stock-label");
-        var stockTarget = scope.querySelector("[data-variant-stock]");
-        if (stockTarget && (stockAttr !== null || stockLabel)) {
-          var qty = stockAttr !== null ? Number(stockAttr) : null;
-          stockTarget.classList.remove("is-in-stock", "is-low-stock", "is-out-of-stock");
-          if (qty !== null && qty <= 0) {
-            stockTarget.classList.add("is-out-of-stock");
-          } else if (qty !== null && qty <= 3) {
-            stockTarget.classList.add("is-low-stock");
-          } else {
-            stockTarget.classList.add("is-in-stock");
+
+        if (isColorOption) {
+          var selectedColorName = btn.getAttribute("data-color-option") || "";
+          var selectedColorCode = btn.getAttribute("data-color-code") || "";
+          var explicitColorImg = btn.getAttribute("data-color-image") || "";
+          var colorLabelEl = scope.querySelector("[data-selected-color-label]");
+          if (colorLabelEl && selectedColorName) {
+            colorLabelEl.textContent = selectedColorName;
           }
-          if (stockLabel) {
-            stockTarget.textContent = stockLabel;
+
+          var colorVariants = matrix.filter(function (v) {
+            if (selectedColorCode && v.colorCode && v.colorCode.toLowerCase() === selectedColorCode.toLowerCase()) {
+              return true;
+            }
+            return v.colorName === selectedColorName;
+          });
+
+          if (!explicitColorImg && colorVariants.length) {
+            for (var ci = 0; ci < colorVariants.length; ci += 1) {
+              if (colorVariants[ci].imageUrl) {
+                explicitColorImg = colorVariants[ci].imageUrl;
+                break;
+              }
+            }
+          }
+          switchPdpHeroForColor(scope, selectedColorName, selectedColorCode, explicitColorImg);
+
+          var sizeBtns = scope.querySelectorAll("[data-size-option]");
+          if (sizeBtns.length > 0 && colorVariants.length > 0) {
+            var activeSizeBtn = scope.querySelector("[data-size-option].is-active, [data-size-option].active");
+            var preferredSize = activeSizeBtn ? activeSizeBtn.getAttribute("data-size-option") : null;
+            var bestMatch = null;
+            var fallbackMatch = null;
+
+            for (var s = 0; s < sizeBtns.length; s += 1) {
+              var szVal = sizeBtns[s].getAttribute("data-size-option");
+              var matchedV = null;
+              for (var cv = 0; cv < colorVariants.length; cv += 1) {
+                if (String(colorVariants[cv].abayaSize) === String(szVal)) {
+                  matchedV = colorVariants[cv];
+                  break;
+                }
+              }
+              if (matchedV) {
+                sizeBtns[s].setAttribute("data-variant-id", matchedV.id);
+                sizeBtns[s].setAttribute("data-price", matchedV.priceFormatted || priceAttr || "");
+                sizeBtns[s].setAttribute("data-stock", String(matchedV.availableQuantity));
+                sizeBtns[s].setAttribute("data-stock-label", matchedV.stockLabel || "");
+                sizeBtns[s].disabled = !matchedV.inStock;
+                if (String(szVal) === String(preferredSize) && matchedV.inStock) {
+                  bestMatch = { btn: sizeBtns[s], v: matchedV };
+                }
+                if (!fallbackMatch && matchedV.inStock) {
+                  fallbackMatch = { btn: sizeBtns[s], v: matchedV };
+                }
+              } else {
+                sizeBtns[s].disabled = true;
+              }
+            }
+
+            var chosen = bestMatch || fallbackMatch;
+            if (chosen) {
+              for (var sb = 0; sb < sizeBtns.length; sb += 1) {
+                var isChosen = sizeBtns[sb] === chosen.btn;
+                sizeBtns[sb].classList.toggle("is-active", isChosen);
+                sizeBtns[sb].classList.toggle("active", isChosen);
+                sizeBtns[sb].setAttribute("aria-pressed", isChosen ? "true" : "false");
+              }
+              variantId = chosen.v.id;
+              priceAttr = chosen.v.priceFormatted || priceAttr;
+              stockAttr = String(chosen.v.availableQuantity);
+              stockLabel = chosen.v.stockLabel || stockLabel;
+            }
+          } else if (colorVariants.length > 0) {
+            var firstColorVar = colorVariants.find(function (v) { return v.inStock; }) || colorVariants[0];
+            if (firstColorVar) {
+              variantId = firstColorVar.id;
+              priceAttr = firstColorVar.priceFormatted || priceAttr;
+              stockAttr = String(firstColorVar.availableQuantity);
+              stockLabel = firstColorVar.stockLabel || stockLabel;
+            }
           }
         }
 
-        var stickyBar = document.querySelector(".pdp-sticky-bar, [data-pdp-sticky-bar]");
-        if (stickyBar) {
-          var stickyPrice = stickyBar.querySelector("[data-variant-price], .pdp-sticky-bar-price");
-          if (stickyPrice && priceAttr) {
-            stickyPrice.textContent = priceAttr;
-          }
-          var stickyCta = stickyBar.querySelector("[data-add-to-cart]");
-          if (stickyCta && variantId) {
-            stickyCta.setAttribute("data-variant-id", variantId);
-          }
-        }
+        applySelectedVariantUi(scope, variantId, priceAttr, stockAttr, stockLabel);
       });
     }
 
@@ -566,6 +706,112 @@
             btn.disabled = false;
           });
       });
+    }
+  }
+
+  function initPdpSizeAssistant() {
+    var toggles = document.querySelectorAll("[data-pdp-size-toggle]");
+    for (var i = 0; i < toggles.length; i += 1) {
+      (function (toggleBtn) {
+        var scope = toggleBtn.closest("[data-pdp-root], .product-layout, main") || document;
+        var panelId = toggleBtn.getAttribute("aria-controls");
+        var panel = (panelId && document.getElementById(panelId)) || scope.querySelector("[data-pdp-size-panel]");
+        if (!panel) return;
+
+        var heightInput = panel.querySelector("[data-pdp-size-height]");
+        var weightInput = panel.querySelector("[data-pdp-size-weight]");
+        var calcBtn = panel.querySelector("[data-pdp-size-calc]");
+        var resultEl = panel.querySelector("[data-pdp-size-result]");
+
+        toggleBtn.addEventListener("click", function () {
+          var isHidden = panel.hasAttribute("hidden");
+          if (isHidden) {
+            panel.removeAttribute("hidden");
+            toggleBtn.setAttribute("aria-expanded", "true");
+            if (heightInput && typeof heightInput.focus === "function") {
+              heightInput.focus();
+            }
+          } else {
+            panel.setAttribute("hidden", "");
+            toggleBtn.setAttribute("aria-expanded", "false");
+          }
+        });
+
+        function calculateAndSelectSize() {
+          var locale = getLocale(toggleBtn);
+          var rawH = heightInput ? parseFloat(heightInput.value) : 165;
+          var rawW = weightInput ? parseFloat(weightInput.value) : 65;
+          var h = Number.isFinite(rawH) ? Math.max(140, Math.min(195, rawH)) : 165;
+          var w = Number.isFinite(rawW) ? Math.max(40, Math.min(130, rawW)) : 65;
+
+          if (heightInput) heightInput.value = String(Math.round(h));
+          if (weightInput) weightInput.value = String(Math.round(w));
+
+          var sizes = ["42", "44", "46", "48", "50", "52"];
+          var score = (w - 48) / 8 + (h - 154) / 14;
+          var idx = Math.max(0, Math.min(sizes.length - 1, Math.round(score)));
+          var recSize = sizes[idx];
+
+          var exactBtn = scope.querySelector('[data-size-option="' + recSize + '"]');
+          var message = "";
+
+          if (exactBtn && !exactBtn.disabled) {
+            exactBtn.click();
+            message = msg(
+              locale,
+              "المقاس المقترح لكِ هو " + recSize + " — تم اختياره تلقائياً.",
+              "Taille recommandée : " + recSize + " — sélectionnée automatiquement."
+            );
+          } else {
+            var enabledBtns = scope.querySelectorAll("[data-size-option]:not([disabled])");
+            var closestBtn = null;
+            var closestDiff = 999;
+            for (var b = 0; b < enabledBtns.length; b += 1) {
+              var val = parseInt(enabledBtns[b].getAttribute("data-size-option"), 10);
+              var diff = Math.abs(val - parseInt(recSize, 10));
+              if (diff < closestDiff) {
+                closestDiff = diff;
+                closestBtn = enabledBtns[b];
+              }
+            }
+            if (closestBtn) {
+              var closestSize = closestBtn.getAttribute("data-size-option");
+              closestBtn.click();
+              message = msg(
+                locale,
+                "المقاس المثالي لكِ هو " + recSize + "، وتم اختيار أقرب مقاس متوفر (" + closestSize + ").",
+                "Votre taille idéale est " + recSize + " ; la taille disponible la plus proche (" + closestSize + ") a été sélectionnée."
+              );
+            } else {
+              message = msg(
+                locale,
+                "المقاس الجزائري المقترح لكِ هو " + recSize + ".",
+                "Votre taille algérienne recommandée est " + recSize + "."
+              );
+            }
+          }
+
+          if (resultEl) {
+            resultEl.textContent = message;
+            resultEl.removeAttribute("hidden");
+          }
+        }
+
+        if (calcBtn) {
+          calcBtn.addEventListener("click", calculateAndSelectSize);
+        }
+        var inputs = [heightInput, weightInput];
+        for (var k = 0; k < inputs.length; k += 1) {
+          if (inputs[k]) {
+            inputs[k].addEventListener("keydown", function (ev) {
+              if (ev.key === "Enter") {
+                ev.preventDefault();
+                calculateAndSelectSize();
+              }
+            });
+          }
+        }
+      })(toggles[i]);
     }
   }
 
@@ -1537,6 +1783,43 @@
           }
           syncStockUi();
 
+          var modelSel = form.querySelector("[data-model-select]");
+          var modelCustomWrap = form.querySelector("[data-model-custom-wrap]");
+          var modelCustomInput = form.querySelector("[data-model-custom-input]");
+          if (modelSel) {
+            var existingModel = String(product.modelName || product.model_name || "").trim();
+            if (!existingModel && Array.isArray(product.variants)) {
+              for (var mv = 0; mv < product.variants.length; mv += 1) {
+                if (product.variants[mv] && product.variants[mv].attributes && product.variants[mv].attributes.modelName) {
+                  existingModel = String(product.variants[mv].attributes.modelName).trim();
+                  break;
+                }
+              }
+            }
+            if (!existingModel) {
+              modelSel.value = "";
+              if (modelCustomWrap) modelCustomWrap.hidden = true;
+              if (modelCustomInput) modelCustomInput.value = "";
+            } else {
+              var hasOpt = false;
+              for (var mo = 0; mo < modelSel.options.length; mo += 1) {
+                if (modelSel.options[mo].value === existingModel) {
+                  hasOpt = true;
+                  break;
+                }
+              }
+              if (hasOpt) {
+                modelSel.value = existingModel;
+                if (modelCustomWrap) modelCustomWrap.hidden = true;
+                if (modelCustomInput) modelCustomInput.value = "";
+              } else {
+                modelSel.value = "__new__";
+                if (modelCustomWrap) modelCustomWrap.hidden = false;
+                if (modelCustomInput) modelCustomInput.value = existingModel;
+              }
+            }
+          }
+
           var displayTitle = locale === "fr"
             ? (trFr.name || trAr.name || product.slug || product.id)
             : (trAr.name || trFr.name || product.slug || product.id);
@@ -1605,6 +1888,264 @@
           syncCategorySizes();
         }
 
+        var modelSelectEl = form.querySelector("[data-model-select]");
+        var modelExistingWrapEl = form.querySelector("[data-model-existing-wrap]");
+        var modelCustomWrapEl = form.querySelector("[data-model-new-wrap], [data-model-custom-wrap]");
+        var modelCustomInputEl = form.querySelector("[data-model-new-input], [data-model-custom-input]");
+        var modelModeEls = form.querySelectorAll("[data-model-mode-btn], input[data-model-mode]");
+        var modelModeInput = form.querySelector("[data-model-mode-input]");
+        var activeModelMode = "existing";
+
+        function setModelMode(mode) {
+          activeModelMode = mode === "new" ? "new" : "existing";
+          var isNew = activeModelMode === "new";
+          if (modelModeInput) modelModeInput.value = activeModelMode;
+          for (var mi = 0; mi < modelModeEls.length; mi += 1) {
+            var el = modelModeEls[mi];
+            var elMode = (el.getAttribute("data-model-mode-btn") || el.getAttribute("data-model-mode") || el.value || "").toLowerCase();
+            var matched = elMode === activeModelMode;
+            if (el.type === "radio") {
+              el.checked = matched;
+            } else {
+              el.classList.toggle("is-active", matched);
+              el.setAttribute("aria-pressed", matched ? "true" : "false");
+            }
+          }
+          if (modelExistingWrapEl) modelExistingWrapEl.hidden = isNew;
+          if (modelCustomWrapEl) modelCustomWrapEl.hidden = !isNew;
+          if (isNew && modelCustomInputEl && typeof modelCustomInputEl.focus === "function") {
+            modelCustomInputEl.focus();
+          }
+        }
+
+        if (modelModeEls.length > 0) {
+          for (var mm = 0; mm < modelModeEls.length; mm += 1) {
+            (function (el) {
+              var evName = el.type === "radio" ? "change" : "click";
+              el.addEventListener(evName, function () {
+                var val = (el.getAttribute("data-model-mode-btn") || el.getAttribute("data-model-mode") || el.value || "existing").toLowerCase();
+                setModelMode(val);
+              });
+            })(modelModeEls[mm]);
+          }
+          setModelMode("existing");
+        }
+
+        if (modelSelectEl) {
+          modelSelectEl.addEventListener("change", function () {
+            var isNew = modelSelectEl.value === "__new__";
+            if (modelCustomWrapEl) modelCustomWrapEl.hidden = !isNew;
+            if (isNew && modelCustomInputEl && typeof modelCustomInputEl.focus === "function") {
+              modelCustomInputEl.focus();
+            }
+          });
+        }
+
+        // Multi-Color Swatch Builder ([data-color-palette-builder])
+        var paletteBuilder = form.querySelector("[data-color-palette-builder]");
+        var paletteList = paletteBuilder && paletteBuilder.querySelector("[data-color-chips-list]");
+        var paletteJsonInput = paletteBuilder && paletteBuilder.querySelector("[data-colors-json]");
+        var paletteAddBtn = paletteBuilder && paletteBuilder.querySelector("[data-color-add-btn]");
+        var paletteAddHex = paletteBuilder && (paletteBuilder.querySelector("[data-color-add-hex]") || colorHexInput);
+        var paletteAddAr = paletteBuilder && (paletteBuilder.querySelector("[data-color-add-ar]") || colorArInput);
+        var paletteAddFr = paletteBuilder && (paletteBuilder.querySelector("[data-color-add-fr]") || colorFrInput);
+        var selectedColors = [];
+
+        function makeColorEntry(nameAr, nameFr, hex) {
+          var ar = String(nameAr || "").trim() || "أسود";
+          var fr = String(nameFr || "").trim() || "Noir";
+          var inferred = inferColorHexFromName(ar, fr);
+          var safeHex = normalizeHexColor(hex || inferred || "#1A1818", inferred || "#1A1818");
+          var code = slugifyAscii(fr || ar).split("-")[0] || "noir";
+          return { code: code, hex: safeHex, nameAr: ar, nameFr: fr };
+        }
+
+        function syncPaletteUi() {
+          if (!paletteBuilder) return;
+          if (paletteJsonInput) {
+            paletteJsonInput.value = JSON.stringify(selectedColors);
+          }
+          if (paletteList) {
+            clearNode(paletteList);
+            for (var ci = 0; ci < selectedColors.length; ci += 1) {
+              (function (entry, idx) {
+                var chip = document.createElement("span");
+                chip.className = "aw-color-chip";
+                chip.setAttribute("data-color-chip", entry.code);
+
+                var dot = document.createElement("span");
+                dot.className = "aw-color-chip-dot";
+                dot.style.background = entry.hex;
+                chip.appendChild(dot);
+
+                var txt = document.createElement("span");
+                txt.textContent = locale === "fr" ? entry.nameFr + " (" + entry.nameAr + ")" : entry.nameAr + " (" + entry.nameFr + ")";
+                chip.appendChild(txt);
+
+                var rmBtn = document.createElement("button");
+                rmBtn.type = "button";
+                rmBtn.className = "aw-color-chip-remove";
+                rmBtn.setAttribute("data-color-remove", String(idx));
+                rmBtn.setAttribute("aria-label", msg(locale, "حذف اللون", "Retirer la couleur"));
+                rmBtn.textContent = "×";
+                rmBtn.addEventListener("click", function () {
+                  selectedColors.splice(idx, 1);
+                  syncPaletteUi();
+                });
+                chip.appendChild(rmBtn);
+                paletteList.appendChild(chip);
+              })(selectedColors[ci], ci);
+            }
+          }
+        }
+
+        function addOrUpdateColor(entry) {
+          if (!entry) return;
+          for (var i = 0; i < selectedColors.length; i += 1) {
+            if (selectedColors[i].code === entry.code || selectedColors[i].hex === entry.hex) {
+              selectedColors[i] = entry;
+              syncPaletteUi();
+              return;
+            }
+          }
+          selectedColors.push(entry);
+          syncPaletteUi();
+        }
+
+        var colorRowsContainer = paletteBuilder && paletteBuilder.querySelector("[data-color-rows]");
+        var colorRowTemplate = paletteBuilder && paletteBuilder.querySelector("[data-color-row-template]");
+        var colorAddRowBtn = paletteBuilder && paletteBuilder.querySelector("[data-color-add-row]");
+
+        function readColorsFromDomRows() {
+          if (!colorRowsContainer) return [];
+          var rows = colorRowsContainer.querySelectorAll("[data-color-row]");
+          var list = [];
+          for (var r = 0; r < rows.length; r += 1) {
+            var hx = rows[r].querySelector("[data-color-row-hex]");
+            var ar = rows[r].querySelector("[data-color-row-ar]");
+            var fr = rows[r].querySelector("[data-color-row-fr]");
+            var arVal = ar ? String(ar.value || "").trim() : "";
+            var frVal = fr ? String(fr.value || "").trim() : "";
+            var hxVal = hx ? String(hx.value || "").trim() : "";
+            if (arVal || frVal || hxVal) {
+              list.push(makeColorEntry(arVal || frVal || "أسود", frVal || arVal || "Noir", hxVal || "#19181A"));
+            }
+          }
+          return list;
+        }
+
+        function bindColorRowEvents(rowEl) {
+          if (!rowEl || rowEl.getAttribute("data-bound-row") === "1") return;
+          rowEl.setAttribute("data-bound-row", "1");
+          var hx = rowEl.querySelector("[data-color-row-hex]");
+          var lbl = rowEl.querySelector("[data-color-row-hex-label]");
+          var rm = rowEl.querySelector("[data-color-row-remove]");
+          if (hx && lbl) {
+            hx.addEventListener("input", function () {
+              lbl.textContent = String(hx.value || "#19181A").toUpperCase();
+              selectedColors = readColorsFromDomRows();
+            });
+          }
+          if (rm) {
+            rm.addEventListener("click", function () {
+              var allRows = colorRowsContainer ? colorRowsContainer.querySelectorAll("[data-color-row]") : [];
+              if (allRows.length <= 1) return;
+              rowEl.parentNode.removeChild(rowEl);
+              selectedColors = readColorsFromDomRows();
+            });
+          }
+        }
+
+        function appendDomColorRow(hex, nameAr, nameFr) {
+          if (!colorRowsContainer || !colorRowTemplate) return;
+          var clone = colorRowTemplate.content ? colorRowTemplate.content.cloneNode(true) : null;
+          if (!clone) return;
+          var rowEl = clone.querySelector("[data-color-row]");
+          if (!rowEl) return;
+          var hx = rowEl.querySelector("[data-color-row-hex]");
+          var lbl = rowEl.querySelector("[data-color-row-hex-label]");
+          var ar = rowEl.querySelector("[data-color-row-ar]");
+          var fr = rowEl.querySelector("[data-color-row-fr]");
+          var safeHex = normalizeHexColor(hex || "#5A1830", "#5A1830");
+          if (hx) hx.value = safeHex;
+          if (lbl) lbl.textContent = safeHex.toUpperCase();
+          if (ar) ar.value = nameAr || "";
+          if (fr) fr.value = nameFr || "";
+          colorRowsContainer.appendChild(clone);
+          var addedRows = colorRowsContainer.querySelectorAll("[data-color-row]");
+          bindColorRowEvents(addedRows[addedRows.length - 1]);
+          selectedColors = readColorsFromDomRows();
+        }
+
+        if (colorRowsContainer) {
+          var initRows = colorRowsContainer.querySelectorAll("[data-color-row]");
+          for (var ir = 0; ir < initRows.length; ir += 1) bindColorRowEvents(initRows[ir]);
+          if (colorAddRowBtn) {
+            colorAddRowBtn.addEventListener("click", function () {
+              appendDomColorRow("#5A1830", "", "");
+            });
+          }
+          if (paletteBuilder) {
+            var rowPresets = paletteBuilder.querySelectorAll("[data-color-preset]");
+            for (var rp = 0; rp < rowPresets.length; rp += 1) {
+              rowPresets[rp].addEventListener("click", function (ev) {
+                var b = ev.currentTarget;
+                var pHex = normalizeHexColor(b.getAttribute("data-hex") || "#5A1830", "#5A1830");
+                var pAr = b.getAttribute("data-name-ar") || "";
+                var pFr = b.getAttribute("data-name-fr") || "";
+                var current = readColorsFromDomRows();
+                var exists = current.some(function (c) { return c.hex.toUpperCase() === pHex.toUpperCase(); });
+                if (!exists) appendDomColorRow(pHex, pAr, pFr);
+              });
+            }
+          }
+        }
+
+        if (paletteBuilder && !colorRowsContainer) {
+          if (paletteJsonInput && paletteJsonInput.value) {
+            try {
+              var initParsed = JSON.parse(paletteJsonInput.value);
+              if (Array.isArray(initParsed)) {
+                selectedColors = initParsed.map(function (c) {
+                  return makeColorEntry(c.nameAr, c.nameFr, c.hex);
+                });
+              }
+            } catch (_e) {}
+          }
+          if (selectedColors.length === 0) {
+            selectedColors.push(
+              makeColorEntry(
+                colorArInput ? colorArInput.value : "أسود",
+                colorFrInput ? colorFrInput.value : "Noir",
+                colorHexInput ? colorHexInput.value : "#1A1818"
+              )
+            );
+          }
+          syncPaletteUi();
+
+          var builderPresets = paletteBuilder.querySelectorAll("[data-color-preset]");
+          for (var bp = 0; bp < builderPresets.length; bp += 1) {
+            builderPresets[bp].addEventListener("click", function (ev) {
+              var b = ev.currentTarget;
+              var entry = makeColorEntry(
+                b.getAttribute("data-name-ar"),
+                b.getAttribute("data-name-fr"),
+                b.getAttribute("data-hex")
+              );
+              addOrUpdateColor(entry);
+            });
+          }
+
+          if (paletteAddBtn) {
+            paletteAddBtn.addEventListener("click", function () {
+              var ar = paletteAddAr ? paletteAddAr.value : "";
+              var fr = paletteAddFr ? paletteAddFr.value : "";
+              var hx = paletteAddHex ? paletteAddHex.value : "#1A1818";
+              addOrUpdateColor(makeColorEntry(ar, fr, hx));
+            });
+          }
+        }
+
         if (resetBtn) {
           resetBtn.addEventListener("click", function () {
             resetToCreateMode();
@@ -1671,10 +2212,18 @@
           var basePriceCentimes = Math.round(priceDzd * 100);
           var slug = slugifyAscii(nameFr);
           var colorCode = slugifyAscii(colorNameFr).split("-")[0] || "noir";
+          var colorsList =
+            paletteBuilder && selectedColors.length > 0
+              ? selectedColors.slice()
+              : [{ code: colorCode, hex: colorHex, nameAr: colorNameAr, nameFr: colorNameFr }];
+          var primaryColor = colorsList[0];
+          colorCode = primaryColor.code;
+          colorHex = primaryColor.hex;
+          colorNameAr = primaryColor.nameAr;
+          colorNameFr = primaryColor.nameFr;
+
           var uniqueTag = Math.random().toString(36).slice(2, 6).toUpperCase();
-          var colorTag = colorCode.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, "") || "CLR";
           var nameTag = slug.replace(/-[a-z0-9]{4}$/, "").slice(0, 10).toUpperCase().replace(/[^A-Z0-9-]/g, "").replace(/-+$/, "") || "ITEM";
-          var skuPrefix = "AFAF-" + (categorySlug === "hijabs" ? "HIJ-" : "ABY-") + nameTag + "-" + colorTag + "-" + uniqueTag;
           var variants = [];
           var selectedSizes = [];
 
@@ -1698,44 +2247,75 @@
               );
               return;
             }
-            for (var j = 0; j < selectedSizes.length; j += 1) {
+            for (var ci = 0; ci < colorsList.length; ci += 1) {
+              var col = colorsList[ci];
+              var cTag = String(col.code || "CLR").slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, "") || "CLR";
+              var cPrefix = "AFAF-ABY-" + nameTag + "-" + cTag + "-" + uniqueTag;
+              for (var j = 0; j < selectedSizes.length; j += 1) {
+                variants.push({
+                  sku: cPrefix + "-" + selectedSizes[j],
+                  colorCode: col.code,
+                  colorHex: col.hex,
+                  colorNameAr: col.nameAr,
+                  colorNameFr: col.nameFr,
+                  abayaSize: selectedSizes[j],
+                  attributes: { colorHex: col.hex },
+                  onHand: initialStock,
+                  reserved: 0,
+                  isActive: true,
+                });
+              }
+            }
+          } else {
+            for (var hi = 0; hi < colorsList.length; hi += 1) {
+              var hCol = colorsList[hi];
+              var hTag = String(hCol.code || "CLR").slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, "") || "CLR";
               variants.push({
-                sku: skuPrefix + "-" + selectedSizes[j],
-                colorCode: colorCode,
-                colorHex: colorHex,
-                colorNameAr: colorNameAr,
-                colorNameFr: colorNameFr,
-                abayaSize: selectedSizes[j],
-                attributes: {},
+                sku: "AFAF-HIJ-" + nameTag + "-" + hTag + "-" + uniqueTag + "-UNI",
+                colorCode: hCol.code,
+                colorHex: hCol.hex,
+                colorNameAr: hCol.nameAr,
+                colorNameFr: hCol.nameFr,
+                abayaSize: null,
+                attributes: { fabricAr: "شيفون", fabricFr: "Mousseline", colorHex: hCol.hex },
                 onHand: initialStock,
                 reserved: 0,
                 isActive: true,
               });
             }
-          } else {
-            variants.push({
-              sku: skuPrefix + "-UNI",
-              colorCode: colorCode,
-              colorHex: colorHex,
-              colorNameAr: colorNameAr,
-              colorNameFr: colorNameFr,
-              abayaSize: null,
-              attributes: { fabricAr: "شيفون", fabricFr: "Mousseline" },
-              onHand: initialStock,
-              reserved: 0,
-              isActive: true,
-            });
           }
 
+          var resolvedModelName = "";
+          if (modelModeEls.length > 0 && activeModelMode === "new") {
+            resolvedModelName = modelCustomInputEl ? String(modelCustomInputEl.value || "").trim() : "";
+          } else if (modelSelectEl) {
+            if (modelSelectEl.value === "__new__") {
+              resolvedModelName = modelCustomInputEl ? String(modelCustomInputEl.value || "").trim() : "";
+            } else {
+              resolvedModelName = String(modelSelectEl.value || "").trim();
+            }
+          } else if (modelCustomInputEl) {
+            resolvedModelName = String(modelCustomInputEl.value || "").trim();
+          }
+
+          if (resolvedModelName) {
+            for (var vi = 0; vi < variants.length; vi += 1) {
+              variants[vi].attributes = Object.assign({}, variants[vi].attributes || {}, { modelName: resolvedModelName });
+            }
+          }
+
+          var sizeStrings = selectedSizes.map(function (sz) { return String(sz); });
           var payload = {
             categorySlug: categorySlug,
+            modelName: resolvedModelName,
             status: status,
             trackStock: hasExplicitStock,
             initialStock: initialStock,
             colorHex: colorHex,
             colorNameAr: colorNameAr,
             colorNameFr: colorNameFr,
-            sizes: selectedSizes,
+            colors: colorsList,
+            sizes: sizeStrings,
             basePriceCentimes: basePriceCentimes,
             translations: {
               ar: { name: nameAr, shortDescription: descriptionAr.slice(0, 160), description: descriptionAr },
@@ -2652,11 +3232,149 @@
     }
   }
 
+  function initAdminBoutiqueManager() {
+    var form = document.querySelector("[data-boutique-config-form]");
+    if (!form) return;
+
+    var locale = getLocale(form);
+    var itemsContainer = form.querySelector("[data-boutique-items-list]") || form;
+    var feedback = form.querySelector("[data-boutique-feedback], [data-boutique-config-feedback]") || ensureAdminFeedback(form);
+    var saveBtn = form.querySelector('[data-boutique-save-btn], [data-boutique-config-save], [type="submit"]');
+
+    function wireFileToUrlAndPreview(fileInput, urlInput, previewImg) {
+      if (!fileInput) return;
+      fileInput.addEventListener("change", function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var dataUrl = typeof reader.result === "string" ? reader.result : "";
+          if (!dataUrl) return;
+          if (urlInput) {
+            urlInput.value = dataUrl;
+            urlInput.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          if (previewImg) {
+            previewImg.setAttribute("src", dataUrl);
+            previewImg.removeAttribute("hidden");
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function wireUrlToPreview(urlInput, previewImg) {
+      if (!urlInput || !previewImg) return;
+      urlInput.addEventListener("input", function () {
+        var val = String(urlInput.value || "").trim();
+        if (val) {
+          previewImg.setAttribute("src", val);
+          previewImg.removeAttribute("hidden");
+        }
+      });
+    }
+
+    // Room background controls
+    var roomUrlInput = form.querySelector('[data-boutique-room-url], [data-boutique-room-image], input[name="roomImage"]');
+    var roomFileInput = form.querySelector("[data-boutique-room-file]");
+    var roomPreviewImg = form.querySelector("[data-boutique-room-preview]");
+    var roomResetBtn = form.querySelector("[data-boutique-room-reset]");
+    wireFileToUrlAndPreview(roomFileInput, roomUrlInput, roomPreviewImg);
+    wireUrlToPreview(roomUrlInput, roomPreviewImg);
+    if (roomResetBtn && roomUrlInput) {
+      roomResetBtn.addEventListener("click", function () {
+        var defRoom = roomResetBtn.getAttribute("data-default-room") || "/assets/boutique/room.webp";
+        roomUrlInput.value = defRoom;
+        if (roomPreviewImg) roomPreviewImg.setAttribute("src", defRoom);
+      });
+    }
+
+    // Per-product row file & URL previews
+    var itemRows = itemsContainer.querySelectorAll("[data-boutique-item-row]");
+    for (var ri = 0; ri < itemRows.length; ri += 1) {
+      var r = itemRows[ri];
+      wireFileToUrlAndPreview(
+        r.querySelector("[data-boutique-model-file]"),
+        r.querySelector("[data-boutique-model-url], [data-boutique-model-image]"),
+        r.querySelector("[data-boutique-model-preview]")
+      );
+      wireUrlToPreview(
+        r.querySelector("[data-boutique-model-url], [data-boutique-model-image]"),
+        r.querySelector("[data-boutique-model-preview]")
+      );
+      wireFileToUrlAndPreview(
+        r.querySelector("[data-boutique-hanger-file]"),
+        r.querySelector("[data-boutique-hanger-url], [data-boutique-hanger-image]"),
+        r.querySelector("[data-boutique-hanger-preview]")
+      );
+      wireUrlToPreview(
+        r.querySelector("[data-boutique-hanger-url], [data-boutique-hanger-image]"),
+        r.querySelector("[data-boutique-hanger-preview]")
+      );
+    }
+
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var roomImage = roomUrlInput ? String(roomUrlInput.value || "").trim() : "";
+      var rows = itemsContainer.querySelectorAll("[data-boutique-item-row]");
+      var items = [];
+      for (var i = 0; i < rows.length; i += 1) {
+        var row = rows[i];
+        var enabledCb = row.querySelector("[data-boutique-item-enabled], input[type='checkbox']");
+        var orderInput = row.querySelector("[data-boutique-item-order], [data-boutique-order-input]");
+        var catSelect = row.querySelector("[data-boutique-item-cat]");
+        var modelInput = row.querySelector("[data-boutique-model-url], [data-boutique-model-image]");
+        var hangerInput = row.querySelector("[data-boutique-hanger-url], [data-boutique-hanger-image]");
+
+        items.push({
+          productId: row.getAttribute("data-product-id") || "",
+          slug: row.getAttribute("data-product-slug") || "",
+          enabled: enabledCb ? Boolean(enabledCb.checked) : false,
+          order: orderInput ? (parseInt(orderInput.value, 10) || i) : i,
+          cat: catSelect ? String(catSelect.value || "classic") : "classic",
+          modelImage: modelInput ? String(modelInput.value || "").trim() : "",
+          hangerImage: hangerInput ? String(hangerInput.value || "").trim() : "",
+        });
+      }
+
+      if (saveBtn) saveBtn.disabled = true;
+      setFeedback(
+        feedback,
+        "info",
+        msg(locale, "جاري حفظ إعدادات البوتيك...", "Enregistrement de la configuration boutique...")
+      );
+
+      apiFetch("/api/admin/boutique-config", {
+        method: "PUT",
+        body: { roomImage: roomImage, items: items },
+      })
+        .then(function (res) {
+          if (!res.ok) {
+            setFeedback(
+              feedback,
+              "error",
+              formatErrorMessage(res, locale, "تعذر حفظ إعدادات البوتيك.", "Impossible d'enregistrer la configuration boutique.")
+            );
+            return;
+          }
+          setFeedback(
+            feedback,
+            "success",
+            msg(locale, "تم حفظ إعدادات البوتيك وتحديث غرفة العرض بنجاح!", "Configuration du showroom enregistrée et publiée !")
+          );
+        })
+        .finally(function () {
+          if (saveBtn) saveBtn.disabled = false;
+        });
+    });
+  }
+
   function init() {
     initAdminSidebarDrawer();
     initStorefrontMobileMenu();
     initSearchAutocomplete();
     initPdpInteractions();
+    initPdpSizeAssistant();
     initCartAndWishlistPages();
     initStickyPdpBar();
     initViewer360();
@@ -2664,6 +3382,7 @@
     initAuthForms();
     initMediaDropzones();
     initAdminForms();
+    initAdminBoutiqueManager();
     initAdminActionsAndFilters();
     initDrawers();
     initInteractiveMotion();
@@ -3026,5 +3745,393 @@
     document.addEventListener("DOMContentLoaded", trackAutoPageEvents, { once: true });
   } else {
     trackAutoPageEvents();
+  }
+})();
+
+/* ============================================================================
+   AFAF EL ASLI — v9 Interactive Enhancements
+   1. Noir Atelier Dark Mode Toggle (Storefront + Admin, persisted)
+   2. Direct 1-Click Express COD Order on PDP (without Cart) + Sticky Bar Scroll
+   3. Admin Live Storefront Copy & WhatsApp Editor (/admin/cms)
+   ============================================================================ */
+(function initAfafV9() {
+  var THEME_KEY = "afaf_theme";
+
+  function applyTheme(theme) {
+    var normalized = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", normalized);
+    var btns = document.querySelectorAll("[data-theme-toggle]");
+    for (var i = 0; i < btns.length; i += 1) {
+      btns[i].setAttribute("aria-pressed", normalized === "dark" ? "true" : "false");
+    }
+  }
+
+  try {
+    var savedTheme = window.localStorage.getItem(THEME_KEY);
+    if (savedTheme === "dark" || savedTheme === "light") {
+      applyTheme(savedTheme);
+    }
+  } catch (_e) {}
+
+  function getCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") || "" : "";
+  }
+
+  function getPageLocale() {
+    var lang = (document.documentElement.getAttribute("lang") || "ar").toLowerCase();
+    return lang.startsWith("fr") ? "fr" : "ar";
+  }
+
+  function formatDzd(centimes, locale) {
+    var val = Math.round(Number(centimes || 0) / 100);
+    var formatted = val.toLocaleString("en-US");
+    return locale === "fr" ? formatted + " DA" : formatted + " د.ج";
+  }
+
+  function initThemeToggle() {
+    if (window.__afafThemeInit) {
+      var activeTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(activeTheme);
+      return;
+    }
+    try {
+      var saved = window.localStorage.getItem(THEME_KEY);
+      if (saved === "dark" || saved === "light") {
+        applyTheme(saved);
+      }
+    } catch (_e) {}
+
+    var btns = document.querySelectorAll("[data-theme-toggle]");
+    for (var i = 0; i < btns.length; i += 1) {
+      if (btns[i].getAttribute("data-theme-bound") === "1") continue;
+      btns[i].setAttribute("data-theme-bound", "1");
+      btns[i].addEventListener("click", function () {
+        var current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        var next = current === "dark" ? "light" : "dark";
+        applyTheme(next);
+        try {
+          window.localStorage.setItem(THEME_KEY, next);
+        } catch (_e) {}
+      });
+    }
+  }
+
+  function initDirectCodOrder() {
+    var locale = getPageLocale();
+
+    var scrollBtns = document.querySelectorAll("[data-scroll-direct-order]");
+    for (var s = 0; s < scrollBtns.length; s += 1) {
+      scrollBtns[s].addEventListener("click", function () {
+        var target = document.getElementById("direct-cod-order");
+        if (target && typeof target.scrollIntoView === "function") {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          var nameInput = document.getElementById("direct-full-name");
+          if (nameInput && typeof nameInput.focus === "function") {
+            setTimeout(function () { nameInput.focus(); }, 320);
+          }
+        }
+      });
+    }
+
+    var form = document.querySelector("[data-direct-cod-form]");
+    if (!form) return;
+
+    var wilayaSel = form.querySelector("[data-direct-wilaya]");
+    var communeSel = form.querySelector("[data-direct-commune]");
+    var qtySel = form.querySelector("[data-direct-qty]");
+    var modeRadios = form.querySelectorAll("[data-direct-delivery-mode]");
+    var homeFeeEl = form.querySelector("[data-direct-home-fee]");
+    var deskFeeEl = form.querySelector("[data-direct-desk-fee]");
+    var subtotalEl = form.querySelector("[data-direct-subtotal]");
+    var deliveryEl = form.querySelector("[data-direct-delivery]");
+    var totalEl = form.querySelector("[data-direct-total]");
+    var submitBtn = form.querySelector("[data-direct-submit]");
+    var resultBox = form.querySelector("[data-direct-result]");
+
+    var unitPriceCentimes = parseInt(form.getAttribute("data-unit-price-centimes") || "0", 10) || 0;
+    var quoteState = { homeFee: null, deskFee: null };
+
+    function getSelectedMode() {
+      for (var i = 0; i < modeRadios.length; i += 1) {
+        if (modeRadios[i].checked) return modeRadios[i].value === "STOP_DESK" ? "STOP_DESK" : "HOME";
+      }
+      return "HOME";
+    }
+
+    function updateTotals() {
+      var qty = Math.max(1, parseInt((qtySel && qtySel.value) || "1", 10) || 1);
+      var sub = unitPriceCentimes * qty;
+      if (subtotalEl) subtotalEl.textContent = formatDzd(sub, locale);
+      var mode = getSelectedMode();
+      var fee = mode === "STOP_DESK" ? quoteState.deskFee : quoteState.homeFee;
+      if (typeof fee === "number" && Number.isFinite(fee)) {
+        if (deliveryEl) deliveryEl.textContent = formatDzd(fee, locale);
+        if (totalEl) totalEl.textContent = formatDzd(sub + fee, locale);
+      } else {
+        if (deliveryEl) deliveryEl.textContent = locale === "fr" ? "Choisir wilaya" : "اختاري الولاية";
+        if (totalEl) totalEl.textContent = formatDzd(sub, locale);
+      }
+    }
+
+    function fetchQuote() {
+      var w = wilayaSel ? String(wilayaSel.value || "").trim() : "";
+      var c = communeSel ? String(communeSel.value || "").trim() : "";
+      if (!w || !c) {
+        quoteState.homeFee = null;
+        quoteState.deskFee = null;
+        if (homeFeeEl) homeFeeEl.textContent = "—";
+        if (deskFeeEl) deskFeeEl.textContent = "—";
+        updateTotals();
+        return;
+      }
+      fetch("/api/delivery/quotes?wilaya=" + encodeURIComponent(w) + "&commune=" + encodeURIComponent(c))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var quotes = Array.isArray(data && data.quotes) ? data.quotes : [];
+          quoteState.homeFee = null;
+          quoteState.deskFee = null;
+          for (var i = 0; i < quotes.length; i += 1) {
+            if (quotes[i].mode === "HOME") quoteState.homeFee = Number(quotes[i].feeCentimes || 0);
+            if (quotes[i].mode === "STOP_DESK") quoteState.deskFee = Number(quotes[i].feeCentimes || 0);
+          }
+          if (homeFeeEl) homeFeeEl.textContent = quoteState.homeFee != null ? formatDzd(quoteState.homeFee, locale) : "—";
+          if (deskFeeEl) deskFeeEl.textContent = quoteState.deskFee != null ? formatDzd(quoteState.deskFee, locale) : "—";
+          updateTotals();
+        })
+        .catch(function () {
+          updateTotals();
+        });
+    }
+
+    if (wilayaSel) {
+      wilayaSel.addEventListener("change", function () {
+        var w = String(wilayaSel.value || "").trim();
+        if (!communeSel) return;
+        if (!w) {
+          communeSel.innerHTML = '<option value="">' + (locale === "fr" ? "Choisissez d'abord la wilaya" : "اختاري الولاية أولاً") + "</option>";
+          communeSel.disabled = true;
+          fetchQuote();
+          return;
+        }
+        communeSel.disabled = true;
+        communeSel.innerHTML = '<option value="">' + (locale === "fr" ? "Chargement..." : "جاري تحميل البلديات...") + "</option>";
+        fetch("/api/geo/communes?wilaya=" + encodeURIComponent(w))
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            var communes = Array.isArray(data && data.communes) ? data.communes : [];
+            if (communes.length === 0) {
+              communeSel.innerHTML = '<option value="">' + (locale === "fr" ? "Aucune commune" : "لا توجد بلديات") + "</option>";
+              communeSel.disabled = true;
+              fetchQuote();
+              return;
+            }
+            var html = "";
+            for (var i = 0; i < communes.length; i += 1) {
+              var c = communes[i];
+              var cName = locale === "fr" ? (c.nameFr || c.nameAr || c.code) : (c.nameAr || c.nameFr || c.code);
+              html += '<option value="' + String(c.code || "").replace(/"/g, "&quot;") + '">' + String(cName).replace(/</g, "&lt;") + "</option>";
+            }
+            communeSel.innerHTML = html;
+            communeSel.disabled = false;
+            fetchQuote();
+          })
+          .catch(function () {
+            communeSel.disabled = false;
+          });
+      });
+    }
+
+    if (communeSel) communeSel.addEventListener("change", fetchQuote);
+    if (qtySel) qtySel.addEventListener("change", updateTotals);
+    for (var r = 0; r < modeRadios.length; r += 1) {
+      modeRadios[r].addEventListener("change", updateTotals);
+    }
+
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var variantInput = document.querySelector("[data-variant-input]");
+      var variantId = variantInput ? String(variantInput.value || "").trim() : "";
+      var fullName = String((form.elements.fullName && form.elements.fullName.value) || "").trim();
+      var phone = String((form.elements.phone && form.elements.phone.value) || "").trim();
+      var wilayaCode = wilayaSel ? String(wilayaSel.value || "").trim() : "";
+      var communeCode = communeSel ? String(communeSel.value || "").trim() : "";
+      var addressLine = String((form.elements.addressLine && form.elements.addressLine.value) || "").trim();
+      var quantity = Math.max(1, parseInt((qtySel && qtySel.value) || "1", 10) || 1);
+      var deliveryMode = getSelectedMode();
+
+      function showResult(kind, htmlMsg) {
+        if (!resultBox) return;
+        resultBox.hidden = false;
+        resultBox.className = "direct-cod-result direct-cod-result--" + kind;
+        resultBox.innerHTML = htmlMsg;
+      }
+
+      if (!fullName || !phone || !wilayaCode || !communeCode) {
+        showResult(
+          "error",
+          locale === "fr"
+            ? "Veuillez renseigner votre nom, téléphone, wilaya et commune."
+            : "يرجى إدخال الاسم الكامل ورقم الهاتف والولاية والبلدية."
+        );
+        return;
+      }
+      if (!variantId) {
+        showResult(
+          "error",
+          locale === "fr"
+            ? "Veuillez sélectionner une taille / couleur disponible."
+            : "يرجى اختيار المقاس أو اللون المتوفر أولاً."
+        );
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+      showResult("info", locale === "fr" ? "Confirmation de votre commande en cours..." : "جاري تأكيد طلبك السريع...");
+
+      fetch("/api/checkout/direct-order", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "content-type": "application/json",
+          "x-csrf-token": getCsrfToken(),
+        },
+        body: JSON.stringify({
+          variantId: variantId,
+          quantity: quantity,
+          locale: locale,
+          deliveryMode: deliveryMode,
+          paymentMethod: "COD",
+          customer: {
+            fullName: fullName,
+            phone: phone,
+            wilayaCode: wilayaCode,
+            communeCode: communeCode,
+            addressLine: addressLine || (deliveryMode === "STOP_DESK" ? "Stop Desk" : "Livraison à domicile"),
+          },
+        }),
+      })
+        .then(function (resp) {
+          return resp.json().then(function (body) {
+            return { ok: resp.ok, status: resp.status, body: body };
+          });
+        })
+        .then(function (res) {
+          if (!res.ok || !res.body || !res.body.order) {
+            var errMsg = (res.body && (res.body.message || res.body.error)) || (locale === "fr" ? "Impossible de confirmer la commande." : "تعذر إتمام الطلب، يرجى التحقق من البيانات.");
+            showResult("error", String(errMsg).replace(/</g, "&lt;"));
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+          }
+          var order = res.body.order;
+          var ref = String(order.orderRef || order.id || "");
+          var totalDzd = order.totalCentimes != null ? formatDzd(order.totalCentimes, locale) : "";
+          if (typeof window.__afafTrack === "function") {
+            window.__afafTrack("purchase", {
+              transaction_id: ref,
+              value: Math.round(Number(order.totalCentimes || 0) / 100),
+              currency: "DZD",
+            });
+          }
+          var trackUrl = "/" + locale + "/track?ref=" + encodeURIComponent(ref);
+          showResult(
+            "success",
+            (locale === "fr"
+              ? "<strong>Commande confirmée !</strong> Référence : <code>" + ref.replace(/</g, "&lt;") + "</code>" + (totalDzd ? " · Total : " + totalDzd : "") + ' — <a href="' + trackUrl + '">Suivre ma commande</a>'
+              : "<strong>تم تأكيد طلبك بنجاح!</strong> رقم الطلب: <code>" + ref.replace(/</g, "&lt;") + "</code>" + (totalDzd ? " · المجموع: " + totalDzd : "") + ' — <a href="' + trackUrl + '">تتبع الطلب</a>')
+          );
+          form.reset();
+          if (submitBtn) submitBtn.disabled = false;
+        })
+        .catch(function () {
+          showResult("error", locale === "fr" ? "Erreur réseau. Veuillez réessayer." : "حدث خطأ في الاتصال، يرجى المحاولة مجدداً.");
+          if (submitBtn) submitBtn.disabled = false;
+        });
+    });
+  }
+
+  function initStorefrontCopyEditor() {
+    var form = document.querySelector("[data-storefront-copy-form]");
+    if (!form) return;
+    var locale = getPageLocale();
+    var feedback = form.querySelector("[data-storefront-copy-feedback]");
+    var saveBtn = form.querySelector("[data-storefront-copy-save]");
+
+    function showMsg(kind, text) {
+      if (!feedback) return;
+      feedback.hidden = false;
+      feedback.className = "aw-form-feedback aw-feedback--" + kind;
+      feedback.textContent = text;
+    }
+
+    fetch("/api/admin/storefront-copy", { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var copy = (data && data.copy) || {};
+        var keys = Object.keys(copy);
+        for (var i = 0; i < keys.length; i += 1) {
+          var field = form.elements[keys[i]];
+          if (field && typeof copy[keys[i]] === "string") {
+            field.value = copy[keys[i]];
+          }
+        }
+      })
+      .catch(function () {});
+
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var payload = {};
+      var fields = [
+        "heroEyebrowAr", "heroEyebrowFr",
+        "heroHeadlineAr", "heroHeadlineFr",
+        "heroSubtitleAr", "heroSubtitleFr",
+        "ctaAbayasAr", "ctaAbayasFr",
+        "ctaHijabsAr", "ctaHijabsFr",
+        "footerTaglineAr", "footerTaglineFr",
+        "whatsappNumber"
+      ];
+      for (var i = 0; i < fields.length; i += 1) {
+        var f = form.elements[fields[i]];
+        if (f) payload[fields[i]] = String(f.value || "").trim();
+      }
+      if (saveBtn) saveBtn.disabled = true;
+      showMsg("info", locale === "fr" ? "Enregistrement en cours..." : "جاري حفظ ونشر النصوص...");
+      fetch("/api/admin/storefront-copy", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: {
+          "content-type": "application/json",
+          "x-csrf-token": getCsrfToken(),
+        },
+        body: JSON.stringify(payload),
+      })
+        .then(function (r) {
+          return r.json().then(function (b) { return { ok: r.ok, body: b }; });
+        })
+        .then(function (res) {
+          if (saveBtn) saveBtn.disabled = false;
+          if (!res.ok) {
+            showMsg("error", (res.body && res.body.error) || (locale === "fr" ? "Échec de l'enregistrement." : "تعذر حفظ التغييرات."));
+            return;
+          }
+          showMsg("success", locale === "fr" ? "Textes enregistrés et publiés immédiatement sur la boutique." : "تم حفظ النصوص ونشرها مباشرة على المتجر بنجاح!");
+        })
+        .catch(function () {
+          if (saveBtn) saveBtn.disabled = false;
+          showMsg("error", locale === "fr" ? "Erreur réseau." : "حدث خطأ في الاتصال.");
+        });
+    });
+  }
+
+  function bootV9() {
+    initThemeToggle();
+    initDirectCodOrder();
+    initStorefrontCopyEditor();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootV9, { once: true });
+  } else {
+    bootV9();
   }
 })();

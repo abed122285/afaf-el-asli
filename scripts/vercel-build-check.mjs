@@ -44,6 +44,7 @@ const requiredFiles = [
   "public/assets/components.css",
   "public/assets/atelier-client.js",
   "public/assets/boutique-client.js",
+  "public/assets/theme-init.js",
   "public/assets/boutique/room.webp",
   "public/assets/boutique/bag.webp",
   "db/migrations/0001_initial_schema.sql",

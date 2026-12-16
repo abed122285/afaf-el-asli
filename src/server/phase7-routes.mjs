@@ -5,6 +5,7 @@ import {
   renderAdminShell as renderModernAdminShell,
   renderAdminDashboardView,
   renderAdminProductsView,
+  renderAdminBoutiqueView,
   renderAdminInventoryView,
   renderAdminCustomersView,
   renderAdminReviewsView,
@@ -76,6 +77,84 @@ function renderAdminShell({ locale = "ar", activeNav = "dashboard", title = "Das
 </html>`;
 }
 
+const BOUTIQUE_ALLOWED_CATS = new Set(["", "classic", "lace", "satin", "cape"]);
+const BOUTIQUE_CONFIG_MAX_BODY_BYTES = 5 * 1024 * 1024;
+
+function sanitizeBoutiqueImageUrl(raw, maxDataUrlLen = 4 * 1024 * 1024) {
+  if (raw === undefined || raw === null) return "";
+  const val = String(raw).trim();
+  if (!val) return "";
+  if (val.startsWith("/assets/")) {
+    if (val.length <= 256 && !val.includes("..") && /^\/assets\/[a-zA-Z0-9/_\-.]+$/.test(val)) {
+      return val;
+    }
+    const err = new Error("Invalid /assets/ image path");
+    err.code = "INVALID_IMAGE_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  if (val.startsWith("/api/media/")) {
+    if (/^\/api\/media\/[a-zA-Z0-9-]{8,64}$/.test(val)) {
+      return val;
+    }
+    const err = new Error("Invalid /api/media/ image path");
+    err.code = "INVALID_IMAGE_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  if (/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
+    if (val.length > maxDataUrlLen) {
+      const err = new Error("Image data URL exceeds maximum allowed size");
+      err.code = "IMAGE_TOO_LARGE";
+      err.statusCode = 413;
+      throw err;
+    }
+    return val;
+  }
+  const err = new Error("Image must be an /assets/... path, /api/media/... path, data:image/(webp|jpeg|png);base64,... URL, or empty string");
+  err.code = "INVALID_IMAGE_URL";
+  err.statusCode = 400;
+  throw err;
+}
+
+function sanitizeBoutiqueConfigPayload(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    const err = new Error("Request body must be a JSON object");
+    err.code = "INVALID_BOUTIQUE_CONFIG";
+    err.statusCode = 400;
+    throw err;
+  }
+  const roomImage = sanitizeBoutiqueImageUrl(body.roomImage, 4 * 1024 * 1024);
+  if (body.items !== undefined && !Array.isArray(body.items)) {
+    const err = new Error("items must be an array");
+    err.code = "INVALID_BOUTIQUE_ITEMS";
+    err.statusCode = 400;
+    throw err;
+  }
+  const rawItems = Array.isArray(body.items) ? body.items.slice(0, 24) : [];
+  const items = rawItems
+    .filter((it) => it && typeof it === "object")
+    .map((it, idx) => {
+      const rawCat = String(it.cat || "").trim().toLowerCase();
+      return {
+        productId: typeof it.productId === "string" ? it.productId.trim().slice(0, 80) : "",
+        slug: typeof it.slug === "string" ? it.slug.trim().toLowerCase().slice(0, 120) : "",
+        order: Number.isFinite(Number(it.order)) ? Math.max(0, Math.min(999, Math.trunc(Number(it.order)))) : idx,
+        enabled: it.enabled !== false,
+        cat: BOUTIQUE_ALLOWED_CATS.has(rawCat) ? rawCat : "",
+        modelImage: sanitizeBoutiqueImageUrl(it.modelImage, 2 * 1024 * 1024),
+        hangerImage: sanitizeBoutiqueImageUrl(it.hangerImage, 2 * 1024 * 1024),
+      };
+    })
+    .sort((a, b) => a.order - b.order);
+
+  return {
+    roomImage,
+    items,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export async function handlePhase7Routes({
   req,
   res,
@@ -88,6 +167,8 @@ export async function handlePhase7Routes({
   adminService,
   catalogRepository = null,
   csrfSecret = "",
+  loadBoutiqueConfig = async () => ({ roomImage: "", items: [] }),
+  saveBoutiqueConfig = async (cfg) => cfg,
 }) {
   // 1. Public Approved Product Reviews & Customer Verified-Purchase Review Submission
   const pubRevMatch = pathname.match(/^\/api\/products\/([^/]+)\/reviews$/);
@@ -329,6 +410,133 @@ export async function handlePhase7Routes({
     return true;
   }
 
+
+  // 6b. Live Storefront Copy & WhatsApp Editor API (persisted in cms_pages slug 'storefront-copy')
+  if (pathname === "/api/admin/storefront-copy") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (!hasPermission(actor, PERMISSIONS.CONTENT_WRITE) && !hasPermission(actor, PERMISSIONS.SETTINGS_WRITE)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "FORBIDDEN" }));
+      return true;
+    }
+    if (req.method === "GET") {
+      try {
+        const pages = await adminService.listCmsPages({ actorStaff: actor });
+        const copyPage = (pages.pages || []).find((p) => p.slug === "storefront-copy");
+        let copy = {};
+        const rawBody = copyPage && (copyPage.body_markdown || copyPage.bodyMarkdown || copyPage.body_ar);
+        if (rawBody) {
+          try { copy = JSON.parse(rawBody); } catch { copy = {}; }
+        }
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: true, copy }));
+      } catch (err) {
+        res.writeHead(err.statusCode || 500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "COPY_LOAD_ERROR", message: err.message }));
+      }
+      return true;
+    }
+    if (req.method === "PUT" || req.method === "POST") {
+      if (!requireCsrf(req, actor)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+        return true;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const ALLOWED_KEYS = [
+          "heroEyebrowAr", "heroEyebrowFr",
+          "heroHeadlineAr", "heroHeadlineFr",
+          "heroSubtitleAr", "heroSubtitleFr",
+          "ctaAbayasAr", "ctaAbayasFr",
+          "ctaHijabsAr", "ctaHijabsFr",
+          "footerTaglineAr", "footerTaglineFr",
+          "whatsappNumber",
+        ];
+        const clean = {};
+        for (const k of ALLOWED_KEYS) {
+          if (body && body[k] !== undefined) {
+            let val = String(body[k] || "").trim().slice(0, 320);
+            if (k === "whatsappNumber") {
+              val = val.replace(/[^0-9+]/g, "").slice(0, 20);
+            }
+            clean[k] = val;
+          }
+        }
+        const serialized = JSON.stringify(clean);
+        await adminService.saveCmsDraft({
+          actorStaff: actor,
+          slug: "storefront-copy",
+          locale: "ar",
+          title: "Storefront Copy",
+          bodyMarkdown: serialized,
+          requiresLegalApproval: false,
+        });
+        globalThis.__afafCopyCacheBuster = Date.now();
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: true, copy: clean }));
+      } catch (err) {
+        res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "COPY_SAVE_ERROR", message: err.message }));
+      }
+      return true;
+    }
+  }
+
+  // 6c. Admin Interactive Boutique Config API (GET / PUT /api/admin/boutique-config)
+  if (pathname === "/api/admin/boutique-config") {
+    const actor = getAuthenticatedStaff(req);
+    if (!actor) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "UNAUTHENTICATED" }));
+      return true;
+    }
+    if (req.method === "GET") {
+      if (!hasPermission(actor, PERMISSIONS.PRODUCTS_READ)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "FORBIDDEN", required: PERMISSIONS.PRODUCTS_READ }));
+        return true;
+      }
+      try {
+        const config = await loadBoutiqueConfig();
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: true, config }));
+      } catch (err) {
+        res.writeHead(err.statusCode || 500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "BOUTIQUE_CONFIG_LOAD_ERROR", message: err.message }));
+      }
+      return true;
+    }
+    if (req.method === "PUT") {
+      if (!hasPermission(actor, PERMISSIONS.PRODUCTS_WRITE)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "FORBIDDEN", required: PERMISSIONS.PRODUCTS_WRITE }));
+        return true;
+      }
+      if (!requireCsrf(req, actor)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "INVALID_CSRF_TOKEN" }));
+        return true;
+      }
+      try {
+        const body = await readJsonBody(req, BOUTIQUE_CONFIG_MAX_BODY_BYTES);
+        const sanitized = sanitizeBoutiqueConfigPayload(body);
+        const saved = await saveBoutiqueConfig(sanitized, actor);
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: true, config: saved }));
+      } catch (err) {
+        res.writeHead(err.statusCode || 400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.code || "BOUTIQUE_CONFIG_ERROR", message: err.message }));
+      }
+      return true;
+    }
+  }
+
   // 6. Bilingual CMS APIs
   if (pathname === "/api/admin/cms/pages") {
     const actor = getAuthenticatedStaff(req);
@@ -530,6 +738,7 @@ export async function handlePhase7Routes({
   const adminHtmlPages = new Set([
     "/admin/dashboard",
     "/admin/products",
+    "/admin/boutique",
     "/admin/inventory",
     "/admin/customers",
     "/admin/reviews",
@@ -567,6 +776,17 @@ export async function handlePhase7Routes({
         title = loc === "ar" ? "المنتجات" : "Produits";
         const products = catalogRepository ? catalogRepository.listAll() : [];
         contentHtml = renderAdminProductsView({ locale: loc, products, actor });
+      } else if (pathname === "/admin/boutique") {
+        if (!hasPermission(actor, PERMISSIONS.PRODUCTS_READ)) {
+          res.writeHead(403, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "FORBIDDEN" }));
+          return true;
+        }
+        activeNav = "boutique";
+        title = loc === "ar" ? "بوتيك الورشة التفاعلي" : "Showroom Boutique";
+        const products = catalogRepository ? catalogRepository.listAll() : [];
+        const boutiqueConfig = await loadBoutiqueConfig();
+        contentHtml = renderAdminBoutiqueView({ locale: loc, products, boutiqueConfig, actor });
       } else if (pathname === "/admin/inventory") {
         if (!hasPermission(actor, PERMISSIONS.INVENTORY_READ)) {
           res.writeHead(403, { "Content-Type": "application/json" });

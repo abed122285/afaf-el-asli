@@ -2,7 +2,8 @@
  * AFAF EL ASLI — Framed Homepage Boutique Portal & Full-Screen Boutique View
  *
  * - renderHomepageBoutiquePortal(): Clean framed showcase window placed right below the homepage hero.
- * - renderBoutiquePage(): Full-screen interactive boutique rail page (/ar/boutique & /fr/boutique).
+ * - renderBoutiquePage(): Full-screen interactive boutique rail page (/ar/boutique & /fr/boutique)
+ *   with live catalog support, refined empty state, and Interactive 3D & 2.4x Zoom Detail Stage.
  */
 import { escapeHtml } from "../../lib/security/session.mjs";
 import { resolveLocale } from "../../lib/i18n/index.mjs";
@@ -10,6 +11,16 @@ import { BOUTIQUE_RAIL_ASSETS } from "../../lib/catalog/boutique-defaults.mjs";
 
 function pick(locale, ar, fr) {
   return resolveLocale(locale) === "fr" ? fr : ar;
+}
+
+function resolveRoomImage(roomImage) {
+  if (typeof roomImage === "string" && roomImage.trim()) {
+    const trimmed = roomImage.trim();
+    if (trimmed.startsWith("/") || trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+      return trimmed;
+    }
+  }
+  return BOUTIQUE_RAIL_ASSETS.room;
 }
 
 function safeJsonForScript(obj) {
@@ -22,17 +33,20 @@ function safeJsonForScript(obj) {
 /**
  * Framed Boutique Showcase Window for the Homepage (placed directly below the existing Hero).
  * Clean, undistorted high-res hanging abayas with only the single sleek bottom CTA button.
+ * Gracefully renders the empty boutique room when railItems is empty (zero fake dresses).
  */
-export function renderHomepageBoutiquePortal({ locale = "ar", railItems = [] } = {}) {
+export function renderHomepageBoutiquePortal({ locale = "ar", railItems = [], roomImage } = {}) {
   const loc = resolveLocale(locale);
   const items = Array.isArray(railItems) ? railItems.slice(0, 8) : [];
   const count = Math.max(items.length, 1);
+  const resolvedRoom = resolveRoomImage(roomImage);
 
   const abayasHtml = items
+    .filter((item) => item && (item.hangerImage || item.modelImage))
     .map((item, idx) => {
       const leftPct = (((idx + 0.5) / count) * 100).toFixed(3);
       return `<div class="bp-abaya" style="left:${leftPct}%;z-index:${idx + 1}"><img src="${escapeHtml(
-        item.hangerImage,
+        item.hangerImage || item.modelImage,
       )}" alt="" loading="lazy" decoding="async"></div>`;
     })
     .join("");
@@ -46,7 +60,7 @@ export function renderHomepageBoutiquePortal({ locale = "ar", railItems = [] } =
       )}">
         <div class="bp-frame" id="boutiquePortalFrame">
           <div class="bp-scene">
-            <img class="bp-room" src="${BOUTIQUE_RAIL_ASSETS.room}" alt="${escapeHtml(
+            <img class="bp-room" src="${escapeHtml(resolvedRoom)}" alt="${escapeHtml(
               pick(loc, "غرفة عرض بوتيك عفاف الأصلي", "Showroom boutique AFAF EL ASLI"),
             )}" loading="lazy" decoding="async">
             <div class="bp-abayas" aria-hidden="true">${abayasHtml}</div>
@@ -74,10 +88,14 @@ export function renderBoutiquePage({
   csrfToken = "",
   cartCount = 0,
   wilayas = [],
+  roomImage,
 } = {}) {
   const loc = resolveLocale(locale);
   const dir = loc === "fr" ? "ltr" : "rtl";
   const otherLoc = loc === "fr" ? "ar" : "fr";
+  const safeItems = Array.isArray(railItems) ? railItems : [];
+  const isEmpty = safeItems.length === 0;
+  const resolvedRoom = resolveRoomImage(roomImage);
 
   const wilayaOptionsHtml = (Array.isArray(wilayas) ? wilayas : [])
     .map((w) => {
@@ -91,8 +109,50 @@ export function renderBoutiquePage({
     locale: loc,
     csrfToken,
     cartCount,
-    items: railItems,
+    items: safeItems,
   };
+
+  const emptyStateHtml = isEmpty
+    ? `<div class="boutique-empty-overlay" role="region" aria-label="${escapeHtml(
+        pick(loc, "غرفة العرض فارغة حالياً", "Showroom actuellement vide"),
+      )}">
+        <div class="boutique-empty-card">
+          <span class="boutique-empty-mark">AFAF EL ASLI</span>
+          <h2 class="boutique-empty-title">${escapeHtml(
+            pick(loc, "رفّ البوتيك بانتظار إبداعاتك", "Le portant du showroom est en cours de préparation"),
+          )}</h2>
+          <p class="boutique-empty-desc">${escapeHtml(
+            pick(
+              loc,
+              "لا توجد عبايات معروضة على رفّ غرفة العرض حالياً. يمكنك تصفح كامل تشكيلة العبايات في المتجر، أو إضافة المنتجات وتخصيص الرفّ مباشرة من لوحة التحكم.",
+              "Aucune abaya n'est actuellement exposée sur le portant. Parcourez la collection complète en boutique ou ajoutez vos modèles depuis l'espace d'administration.",
+            ),
+          )}</p>
+          <div class="boutique-empty-actions">
+            <a class="boutique-empty-btn primary" href="/${loc}/abayas">${escapeHtml(
+              pick(loc, "تصفحي مجموعة العبايات", "Parcourir les abayas"),
+            )}</a>
+            <a class="boutique-empty-btn secondary" href="/admin/boutique">${escapeHtml(
+              pick(loc, "تخصيص البوتيك (لوحة التحكم)", "Personnaliser le showroom (Admin)"),
+            )}</a>
+          </div>
+        </div>
+      </div>`
+    : "";
+
+  const filtersHtml = !isEmpty
+    ? `<nav class="b-filters" id="bFilters" aria-label="${escapeHtml(
+        pick(loc, "تصفية موديلات العبايات على الرف", "Filtrer les abayas"),
+      )}">
+    <button type="button" data-cat="all" aria-pressed="true">${escapeHtml(
+      pick(loc, `الكل (${safeItems.length})`, `Tout (${safeItems.length})`),
+    )}</button>
+    <button type="button" data-cat="lace" aria-pressed="false">${escapeHtml(pick(loc, "دونتال وتطريز", "Dentelle & Broderie"))}</button>
+    <button type="button" data-cat="satin" aria-pressed="false">${escapeHtml(pick(loc, "ساتان وحرير", "Satin & Soie"))}</button>
+    <button type="button" data-cat="cape" aria-pressed="false">${escapeHtml(pick(loc, "كيمونو وكاب", "Kimono & Cape"))}</button>
+    <button type="button" data-cat="classic" aria-pressed="false">${escapeHtml(pick(loc, "كلاسيك يومي", "Classique"))}</button>
+  </nav>`
+    : "";
 
   return `<!doctype html>
 <html lang="${loc}" dir="${dir}">
@@ -103,6 +163,7 @@ export function renderBoutiquePage({
 <title>${escapeHtml(
     pick(loc, "بوتيك الورشة التفاعلي — عفاف الأصلي", "Showroom Atelier Interactif — AFAF EL ASLI"),
   )}</title>
+<script src="/assets/theme-init.js?v=10"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:wght@500;600&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -186,7 +247,7 @@ html[data-theme="dark"] .b-filters{background:rgba(28,13,19,.84)}
 .dim .hero,.dim .b-nav,.dim .b-filters,.dim .mob-dock{filter:blur(10px) saturate(.95)}
 .rack,.track{position:absolute;inset:0}
 .stage{position:absolute;left:0;top:0;width:1440px;height:900px;transform-origin:0 0;direction:ltr}
-.plate{position:absolute;left:0;top:0;width:1440px;height:900px;display:block;transition:filter .45s var(--ease)}
+.plate{position:absolute;left:0;top:0;width:1440px;height:900px;display:block;object-fit:cover;transition:filter .45s var(--ease)}
 .plate.ext{transform:scaleX(-1)}.plate.ext.l{left:-1440px}.plate.ext.r{left:1440px}
 html[data-theme="dark"] .plate{filter:brightness(.44) contrast(1.12) saturate(.92)}
 .night-glow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(38% 58% at 50% 24%,rgba(223,183,104,.16) 0%,transparent 72%);transition:opacity .45s var(--ease)}
@@ -198,6 +259,46 @@ html[data-theme="dark"] .night-glow{opacity:1}
 html[data-theme="dark"] .hl .accent{color:var(--gold)}
 .sub{margin-top:6px;font-size:16px;line-height:1.55;font-weight:500;color:var(--ink);max-width:540px}
 .credit{position:absolute;right:154px;top:866px;font-size:11.5px;font-weight:500;color:var(--ink);opacity:.78;direction:${dir}}
+
+/* Refined Luxury Empty State Overlay */
+.boutique-empty-overlay{
+  position:fixed;inset:0;z-index:48;display:grid;place-items:center;padding:88px 20px 32px;
+  background:radial-gradient(65% 65% at 50% 50%,rgba(53,12,27,.16) 0%,rgba(20,9,14,.42) 100%);
+  pointer-events:auto;
+}
+.boutique-empty-card{
+  width:min(540px,100%);padding:34px 32px;border-radius:24px;text-align:center;
+  background:rgba(255,251,247,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(197,154,75,.48);box-shadow:0 28px 72px rgba(38,10,20,.26);
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+}
+html[data-theme="dark"] .boutique-empty-card{
+  background:rgba(30,13,20,.90);border-color:rgba(224,184,106,.42);box-shadow:0 32px 84px rgba(0,0,0,.55);
+}
+.boutique-empty-mark{
+  font-family:"Cormorant Garamond",serif;font-weight:600;font-size:13.5px;letter-spacing:.26em;
+  color:var(--gold);padding:5px 14px;border-radius:999px;border:1px solid rgba(197,154,75,.38);
+}
+.boutique-empty-title{
+  font-family:"Amiri",serif;font-weight:700;font-size:32px;line-height:1.22;color:var(--wine-2);
+}
+.boutique-empty-desc{
+  font-size:14.5px;line-height:1.72;color:var(--ink);max-width:44ch;
+}
+.boutique-empty-actions{
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:8px;width:100%;
+}
+.boutique-empty-btn{
+  height:44px;padding:0 22px;border-radius:999px;font-size:13.5px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;transition:transform .2s var(--ease),opacity .2s;
+}
+.boutique-empty-btn:hover{transform:translateY(-1px)}
+.boutique-empty-btn.primary{
+  background:var(--wine);color:#FDF7F2;box-shadow:0 10px 24px rgba(90,24,48,.26);
+}
+.boutique-empty-btn.secondary{
+  border:1.5px solid var(--gold);color:var(--wine-2);background:transparent;
+}
 
 .dress{position:absolute;top:0;left:0;width:0;height:0;pointer-events:none;transition:left .34s var(--ease),opacity .22s linear}
 .dress .art{
@@ -263,7 +364,7 @@ html[data-theme="dark"] .mob-dock{background:rgba(32,15,22,.94)}
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
-/* Product Modal */
+/* Product Modal & Interactive 3D Perspective Stage */
 .scrim{position:fixed;inset:0;z-index:75;background:var(--scrim);display:grid;place-items:center;opacity:0;visibility:hidden;transition:opacity .22s linear,visibility 0s .22s}
 .scrim.open{opacity:1;visibility:visible;transition:opacity .22s linear}
 .panel{
@@ -275,25 +376,81 @@ html[data-theme="dark"] .mob-dock{background:rgba(32,15,22,.94)}
 .x{
   position:absolute;inset-inline-end:14px;top:14px;width:36px;height:36px;border-radius:50%;
   background:rgba(53,12,27,.86);backdrop-filter:blur(6px);color:#FDF7F2;
-  display:grid;place-items:center;z-index:6;border:1px solid rgba(232,201,136,.35);
+  display:grid;place-items:center;z-index:9;border:1px solid rgba(232,201,136,.35);
 }
 .x svg{width:13px;height:13px}
 
 .pdp{width:min(78vw,1040px);height:min(86vh,700px);display:grid;grid-template-columns:46% 54%;overflow:hidden}
-.photo{position:relative;background:var(--studio);overflow:hidden}
-.ph{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;transition:opacity .24s var(--ease)}
+.photo{
+  position:relative;background:var(--studio);overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+.b-3d-stage{
+  position:relative;width:100%;height:100%;overflow:hidden;
+  perspective:1100px;cursor:grab;user-select:none;-webkit-user-select:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.b-3d-stage[data-zoom="on"]{cursor:zoom-out;touch-action:none}
+.b-3d-card{
+  position:relative;width:100%;height:100%;transform-style:preserve-3d;
+  transition:transform .26s var(--ease);will-change:transform;
+}
+.b-3d-stage.is-tilting .b-3d-card{transition:transform .06s linear}
+.b-3d-stage[data-zoom="on"] .b-3d-card{transition:transform .22s var(--ease)}
+.b-3d-sheen{
+  position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;
+  background:radial-gradient(56% 56% at var(--sx,50%) var(--sy,35%),rgba(255,244,224,.34) 0%,rgba(232,201,136,.12) 34%,transparent 68%);
+  mix-blend-mode:soft-light;transition:opacity .24s var(--ease);will-change:opacity;
+}
+html[data-theme="dark"] .b-3d-sheen{
+  background:radial-gradient(56% 56% at var(--sx,50%) var(--sy,35%),rgba(244,216,156,.32) 0%,rgba(197,154,75,.14) 36%,transparent 68%);
+}
+.b-3d-stage.is-tilting .b-3d-sheen{opacity:1}
+.b-3d-stage[data-zoom="on"] .b-3d-sheen{opacity:0}
+
+.b-3d-badge{
+  position:absolute;top:14px;inset-inline-start:14px;z-index:5;pointer-events:none;
+  display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+  background:rgba(53,12,27,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1px solid rgba(232,201,136,.42);color:#F4D89C;font-size:11px;font-weight:800;letter-spacing:.03em;
+}
+.b-3d-badge-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--gold-light);
+  box-shadow:0 0 8px rgba(232,201,136,.75);
+}
+.b-zoom-pill{
+  position:absolute;top:14px;inset-inline-end:58px;z-index:5;pointer-events:none;
+  padding:4px 10px;border-radius:999px;background:rgba(197,154,75,.92);color:#240A13;
+  font-size:11px;font-weight:800;opacity:0;transform:translateY(-4px);
+  transition:opacity .2s var(--ease),transform .2s var(--ease);
+}
+.b-3d-stage[data-zoom="on"] .b-zoom-pill{opacity:1;transform:none}
+
+.ph{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;transition:opacity .24s var(--ease);overflow:hidden}
 .ph.off{opacity:0;pointer-events:none}
+.ph-model-img,.ph-hanger-img{
+  transition:transform .24s var(--ease);will-change:transform;pointer-events:none;
+}
+.b-3d-stage.is-panning .ph-model-img,.b-3d-stage.is-panning .ph-hanger-img{transition:transform .04s linear}
 .ph-model-img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 .ph-hanger-img{max-width:80%;max-height:84%;width:auto;height:auto;object-fit:contain;display:block;margin-top:-18px;filter:drop-shadow(0 16px 22px rgba(48,14,26,.24))}
+
 .views{
   position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
-  display:flex;gap:4px;padding:4px;border-radius:999px;
+  display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;
+  max-width:calc(100% - 20px);
   background:rgba(255,250,245,.90);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid rgba(197,154,75,.35);z-index:4;
+  border:1px solid rgba(197,154,75,.38);z-index:6;box-shadow:0 8px 24px rgba(38,10,20,.18);
 }
-html[data-theme="dark"] .views{background:rgba(30,14,21,.88)}
-.views button{white-space:nowrap;height:30px;padding:0 14px;border-radius:999px;font-size:12px;font-weight:800;color:var(--ink)}
+html[data-theme="dark"] .views{background:rgba(30,14,21,.90)}
+.views button{
+  white-space:nowrap;height:30px;padding:0 12px;border-radius:999px;
+  font-size:11.5px;font-weight:800;color:var(--ink);
+  display:inline-flex;align-items:center;gap:5px;transition:background .18s,color .18s;
+}
 .views button[aria-pressed="true"]{background:var(--wine);color:#FDF7F2}
+.views .b-zoom-btn[aria-pressed="true"]{background:var(--gold);color:#240A13}
+.views .b-zoom-ico{width:13px;height:13px;flex-shrink:0}
 
 .info{padding:30px 34px 24px;overflow-y:auto;display:flex;flex-direction:column}
 .pdp-meta-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -301,12 +458,29 @@ html[data-theme="dark"] .views{background:rgba(30,14,21,.88)}
 html[data-theme="dark"] .model-badge{background:rgba(223,183,104,.15);color:var(--gold-light);border-color:rgba(223,183,104,.3)}
 .info .mark{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:14.5px;letter-spacing:.22em;color:var(--gold)}
 .info h2{font-family:"Amiri",serif;font-size:30px;font-weight:700;color:var(--ink-2);margin-top:10px;line-height:1.18}
-.price-row{display:flex;align-items:center;gap:14px;margin-top:8px;flex-wrap:wrap}
-.info .price{font-size:20.5px;font-weight:800;color:var(--wine)}
+.price-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
+.info .price{font-size:21px;font-weight:800;color:var(--wine)}
 html[data-theme="dark"] .info .price{color:var(--gold-light)}
-.swatches{display:flex;align-items:center;gap:8px}
-.sw-btn{width:24px;height:24px;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.22);transition:transform .16s,border-color .16s}
-.sw-btn[aria-pressed="true"]{border-color:var(--gold);transform:scale(1.16)}
+
+/* Luxury Gold-Ring Color Swatches */
+.swatches-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.swatches{display:flex;align-items:center;gap:9px}
+.sw-btn{
+  width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(197,154,75,.35);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.22);
+  transition:transform .18s var(--ease),box-shadow .18s var(--ease),border-color .18s;
+}
+.sw-btn:hover{transform:scale(1.08);border-color:var(--gold)}
+.sw-btn[aria-pressed="true"]{
+  border-color:var(--gold);transform:scale(1.14);
+  box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--gold),0 4px 12px rgba(197,154,75,.35);
+}
+.sw-active-name{
+  font-size:12px;font-weight:700;color:var(--muted);
+  padding:3px 10px;border-radius:999px;background:rgba(197,154,75,.12);border:1px solid rgba(197,154,75,.28);
+}
+html[data-theme="dark"] .sw-active-name{color:var(--gold-light);background:rgba(224,184,106,.12)}
+
 .info .desc{font-size:14px;line-height:1.68;margin-top:12px;color:var(--ink)}
 .pdp-full-link{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--gold);text-decoration:underline}
 
@@ -361,10 +535,13 @@ html[data-theme="dark"] .info .price{color:var(--gold-light)}
   .plate.ext{display:none}
   .cap,.sticker{display:none}
   .mob-dock{display:flex}
+  .boutique-empty-card{padding:26px 20px}
+  .boutique-empty-title{font-size:26px}
 
   .panel.pdp{width:100vw;height:100dvh;border-radius:0;border:0;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateY(24px)}
   .scrim.open .panel.pdp{transform:none}
-  .photo{width:100%;aspect-ratio:3/4;max-height:54dvh;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .photo{width:100%;aspect-ratio:3/4;max-height:54dvh;flex-shrink:0}
+  .views button{height:28px;padding:0 10px;font-size:11px}
   .info{padding:16px 16px 24px;overflow:visible;flex:1;display:flex;flex-direction:column}
   .info h2{font-size:25px;margin-top:8px}
   .cta-stack{position:sticky;bottom:0;z-index:5;margin:16px -16px -24px;padding:12px 16px max(14px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
@@ -390,21 +567,15 @@ html[data-theme="dark"] .info .price{color:var(--gold-light)}
     </div>
   </header>
 
-  <nav class="b-filters" id="bFilters" aria-label="${escapeHtml(pick(loc, "تصفية موديلات العبايات على الرف", "Filtrer les abayas"))}">
-    <button type="button" data-cat="all" aria-pressed="true">${escapeHtml(pick(loc, "الكل (8)", "Tout (8)"))}</button>
-    <button type="button" data-cat="lace" aria-pressed="false">${escapeHtml(pick(loc, "دونتال وتطريز", "Dentelle & Broderie"))}</button>
-    <button type="button" data-cat="satin" aria-pressed="false">${escapeHtml(pick(loc, "ساتان وحرير", "Satin & Soie"))}</button>
-    <button type="button" data-cat="cape" aria-pressed="false">${escapeHtml(pick(loc, "كيمونو وكاب", "Kimono & Cape"))}</button>
-    <button type="button" data-cat="classic" aria-pressed="false">${escapeHtml(pick(loc, "كلاسيك يومي", "Classique"))}</button>
-  </nav>
+  ${filtersHtml}
 
   <main class="hero">
     <div class="rack" id="rack">
       <div class="track" id="track">
         <div class="stage" id="stage">
-          <img class="plate ext l" src="${BOUTIQUE_RAIL_ASSETS.room}" alt="" aria-hidden="true">
-          <img class="plate ext r" src="${BOUTIQUE_RAIL_ASSETS.room}" alt="" aria-hidden="true">
-          <img class="plate" src="${BOUTIQUE_RAIL_ASSETS.room}" alt="${escapeHtml(pick(loc, "بوتيك عفاف الأصلي", "Showroom AFAF EL ASLI"))}">
+          <img class="plate ext l" src="${escapeHtml(resolvedRoom)}" alt="" aria-hidden="true">
+          <img class="plate ext r" src="${escapeHtml(resolvedRoom)}" alt="" aria-hidden="true">
+          <img class="plate" src="${escapeHtml(resolvedRoom)}" alt="${escapeHtml(pick(loc, "بوتيك عفاف الأصلي", "Showroom AFAF EL ASLI"))}">
           <div class="night-glow" aria-hidden="true"></div>
 
           <div class="hl-wrap">
@@ -432,7 +603,11 @@ html[data-theme="dark"] .info .price{color:var(--gold-light)}
       </div>
     </div>
 
-    <div class="cap" id="cap" aria-live="polite">
+    ${emptyStateHtml}
+
+    ${
+      !isEmpty
+        ? `<div class="cap" id="cap" aria-live="polite">
       <div class="l1" id="capL1">${escapeHtml(pick(loc, "اختاري عبايتك من رف الورشة.", "Choisissez votre abaya sur le portant."))}</div>
       <div class="l2" id="capL2">${escapeHtml(pick(loc, "مرّري على أي عباية لاستعراضها، واضغطي للمعاينة والطلب المباشر.", "Survolez une abaya pour la découvrir, puis cliquez pour commander."))}</div>
     </div>
@@ -443,7 +618,9 @@ html[data-theme="dark"] .info .price{color:var(--gold-light)}
         <span class="mob-dock-sub" id="mobDockSub">${escapeHtml(pick(loc, "اضغطي على أي عباية للمعاينة والطلب", "Touchez une abaya pour commander"))}</span>
       </div>
       <button type="button" class="mob-dock-cta" id="mobDockBtn">${escapeHtml(pick(loc, "معاينة والطلب", "Voir & Commander"))}</button>
-    </div>
+    </div>`
+        : ""
+    }
   </main>
 
   <div class="scrim" id="pdpScrim" aria-hidden="true">
@@ -452,11 +629,25 @@ html[data-theme="dark"] .info .price{color:var(--gold-light)}
         <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg>
       </button>
       <div class="photo">
-        <div class="ph" id="phModel"><img class="ph-model-img" id="imgModel" alt=""></div>
-        <div class="ph off" id="phHanger"><img class="ph-hanger-img" id="imgHanger" alt=""></div>
-        <div class="views" role="group" aria-label="${escapeHtml(pick(loc, "تبديل عرض العباية", "Changer la vue"))}">
+        <div class="b-3d-stage" id="b3dStage" data-zoom="off">
+          <div class="b-3d-badge" aria-hidden="true">
+            <span class="b-3d-badge-dot"></span>
+            <span>${escapeHtml(pick(loc, "3D تفاعلي", "3D Interactif"))}</span>
+          </div>
+          <span class="b-zoom-pill" aria-hidden="true">2.4×</span>
+          <div class="b-3d-card" id="b3dCard">
+            <div class="ph" id="phModel"><img class="ph-model-img" id="imgModel" alt=""></div>
+            <div class="ph off" id="phHanger"><img class="ph-hanger-img" id="imgHanger" alt=""></div>
+            <div class="b-3d-sheen" id="b3dSheen" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="views" role="group" aria-label="${escapeHtml(pick(loc, "تبديل عرض العباية وتكبير التفاصيل", "Changer la vue et zoomer"))}">
           <button type="button" data-view="model" aria-pressed="true">${escapeHtml(pick(loc, "على العارضة", "Portée"))}</button>
           <button type="button" data-view="hanger" aria-pressed="false">${escapeHtml(pick(loc, "على العلاقة", "Sur cintre"))}</button>
+          <button type="button" class="b-zoom-btn" id="bZoomBtn" aria-pressed="false" aria-label="${escapeHtml(pick(loc, "تكبير تفاصيل القماش 2.4x", "Zoomer sur les détails du tissu 2.4x"))}">
+            <svg class="b-zoom-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14M7 5v4M5 7h4"/></svg>
+            <span>${escapeHtml(pick(loc, "تكبير التفاصيل", "Zoom détails"))}</span>
+          </button>
         </div>
       </div>
       <div class="info">
@@ -467,7 +658,10 @@ html[data-theme="dark"] .info .price{color:var(--gold-light)}
         <h2 id="pdpName"></h2>
         <div class="price-row">
           <div class="price" id="pdpPrice"></div>
-          <div class="swatches" id="pdpSwatches" aria-label="${escapeHtml(pick(loc, "الألوان المتوفرة", "Couleurs disponibles"))}"></div>
+          <div class="swatches-wrap">
+            <div class="swatches" id="pdpSwatches" aria-label="${escapeHtml(pick(loc, "الألوان المتوفرة", "Couleurs disponibles"))}"></div>
+            <span class="sw-active-name" id="pdpColorName" aria-live="polite"></span>
+          </div>
         </div>
 
         <div class="pdp-details" id="pdpDetails">
@@ -527,7 +721,7 @@ html[data-theme="dark"] .info .price{color:var(--gold-light)}
 
   <div class="toast" id="toast" role="status"></div>
   <script type="application/json" id="boutique-data">${safeJsonForScript(clientData)}</script>
-  <script defer src="/assets/boutique-client.js"></script>
+  <script src="/assets/boutique-client.js?v=2" defer></script>
 </body>
 </html>`;
 }
