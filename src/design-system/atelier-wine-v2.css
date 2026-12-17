@@ -3983,3 +3983,909 @@ html[data-theme="dark"] .bp-frame {
     font-size: 13px;
   }
 }
+
+/* ==========================================================================
+   V11 Admin Boutique Studio — Live Mini Rail Preview & Customization Cards
+   ========================================================================== */
+.aw-boutique-live-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.aw-boutique-live-frame {
+  padding: 12px;
+  border-radius: 22px;
+  background-color: #EFE7DF;
+  border: 1px solid rgba(74, 29, 45, 0.12);
+  box-shadow: inset 6px 6px 14px rgba(74, 29, 45, 0.15), inset -5px -5px 12px rgba(255, 253, 250, 0.88);
+}
+.aw-boutique-live-stage {
+  position: relative;
+  width: 100%;
+  min-height: 290px;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: #2A1B20;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  isolation: isolate;
+}
+.aw-live-room-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  transition: filter 0.35s ease, transform 0.35s ease;
+}
+.aw-live-lighting-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: background 0.35s ease, opacity 0.35s ease;
+}
+.aw-boutique-live-stage[data-lighting="warm"] .aw-live-room-bg {
+  filter: sepia(0.14) saturate(1.08) brightness(0.95) contrast(1.03);
+}
+.aw-boutique-live-stage[data-lighting="warm"] .aw-live-lighting-overlay {
+  background: radial-gradient(circle at 50% 18%, rgba(242, 198, 128, 0.22), rgba(48, 22, 28, 0.28) 78%);
+}
+.aw-boutique-live-stage[data-lighting="bright"] .aw-live-room-bg {
+  filter: brightness(1.1) contrast(1.04) saturate(1.02);
+}
+.aw-boutique-live-stage[data-lighting="bright"] .aw-live-lighting-overlay {
+  background: linear-gradient(180deg, rgba(255, 252, 246, 0.18), rgba(255, 252, 246, 0.04) 55%, rgba(45, 30, 34, 0.16));
+}
+.aw-boutique-live-stage[data-lighting="evening"] .aw-live-room-bg {
+  filter: brightness(0.68) contrast(1.12) saturate(0.92);
+}
+.aw-boutique-live-stage[data-lighting="evening"] .aw-live-lighting-overlay {
+  background: radial-gradient(circle at 50% 15%, rgba(228, 196, 139, 0.18), rgba(22, 10, 16, 0.58) 76%);
+}
+
+.aw-live-rail-bar {
+  position: relative;
+  z-index: 3;
+  height: 10px;
+  margin: 34px 28px 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #F5E1B8 0%, #CFA35B 42%, #8F682B 78%, #E4C48B 100%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+}
+.aw-live-rail-track {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 28px 26px;
+  margin-top: -2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-height: 220px;
+}
+.aw-live-empty {
+  margin: auto;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: rgba(27, 18, 22, 0.72);
+  color: #F4EEE7;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid rgba(228, 196, 139, 0.28);
+}
+.aw-live-hanger-item {
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.2s ease;
+}
+.aw-live-hook {
+  width: 14px;
+  height: 16px;
+  border: 2.5px solid #E4C48B;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  margin-bottom: -4px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+.aw-live-hanger-media {
+  position: relative;
+  width: 92px;
+  height: 168px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.aw-live-hanger-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.48));
+}
+.aw-live-hanger-badges {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.aw-live-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.aw-live-badge--3d {
+  background: linear-gradient(135deg, #E4C48B, #C89B4B);
+  color: #241217;
+}
+.aw-live-badge--360 {
+  background: linear-gradient(135deg, #8F2D50, #5E1B34);
+  color: #FFF8F2;
+  border: 1px solid rgba(228, 196, 139, 0.4);
+}
+.aw-live-hanger-caption {
+  margin-top: 6px;
+  max-width: 96px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(27, 18, 22, 0.72);
+  color: #F4EEE7;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.aw-live-bag {
+  position: absolute;
+  bottom: 10px;
+  inset-inline-start: 16px;
+  z-index: 5;
+  width: 68px;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.52));
+}
+.aw-live-bag[hidden] {
+  display: none;
+}
+.aw-live-bag img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Room & Atmosphere Controls */
+.aw-boutique-room-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.aw-boutique-room-preview {
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: #23181B;
+  border: 1px solid rgba(74, 29, 45, 0.14);
+  box-shadow: inset 4px 4px 10px rgba(74, 29, 45, 0.14);
+}
+.aw-boutique-room-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.aw-boutique-atmosphere-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.aw-boutique-bag-toggle-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Per-Product Studio Cards */
+.aw-boutique-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.aw-boutique-item-card {
+  padding: 18px;
+  border-radius: 18px;
+  background-color: #EFE7DF;
+  border: 1px solid rgba(74, 29, 45, 0.11);
+  box-shadow: 8px 8px 18px rgba(74, 29, 45, 0.12), -6px -6px 16px rgba(255, 253, 250, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.aw-boutique-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.aw-boutique-item-controls {
+  display: grid;
+  grid-template-columns: 110px minmax(160px, 210px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.aw-boutique-studio-packs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aw-boutique-pack-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aw-boutique-media-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.aw-boutique-media-box {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background-color: rgba(255, 252, 248, 0.42);
+  border: 1px solid rgba(74, 29, 45, 0.1);
+  box-shadow: inset 4px 4px 9px rgba(74, 29, 45, 0.08), inset -3px -3px 8px rgba(255, 253, 250, 0.72);
+  align-items: start;
+}
+.aw-boutique-checkerboard {
+  width: 112px;
+  height: 152px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 1px solid rgba(74, 29, 45, 0.14);
+  background-color: #F7F2EC;
+  background-image:
+    linear-gradient(45deg, rgba(74, 29, 45, 0.1) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(74, 29, 45, 0.1) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(74, 29, 45, 0.1) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(74, 29, 45, 0.1) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.aw-boutique-model-wrap {
+  width: 112px;
+  height: 152px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #23181B;
+  border: 1px solid rgba(74, 29, 45, 0.14);
+}
+.aw-boutique-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.aw-boutique-thumb--hanger {
+  object-fit: contain;
+}
+.aw-boutique-media-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.aw-boutique-hanger-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.aw-boutique-file-input {
+  max-width: 100%;
+  font-size: 12px;
+}
+
+.aw-boutique-offset-control {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(74, 29, 45, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aw-boutique-offset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.aw-boutique-range {
+  width: 100%;
+  accent-color: #8F2D50;
+  cursor: pointer;
+}
+
+.aw-boutique-3d-box {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(74, 29, 45, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aw-boutique-3d-box .aw-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.aw-boutique-hint {
+  font-size: 11.5px;
+  margin: 0;
+}
+
+/* 4-Angle Collapsible Grid */
+.aw-boutique-angles-details {
+  border-radius: 14px;
+  padding: 10px 14px;
+  background-color: rgba(255, 252, 248, 0.36);
+  border: 1px solid rgba(74, 29, 45, 0.1);
+  box-shadow: inset 3px 3px 8px rgba(74, 29, 45, 0.08), inset -3px -3px 8px rgba(255, 253, 250, 0.72);
+}
+.aw-boutique-angles-summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 13.5px;
+  list-style: none;
+}
+.aw-boutique-angles-summary::-webkit-details-marker {
+  display: none;
+}
+.aw-boutique-angles-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.aw-boutique-angle-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background-color: #EFE7DF;
+  border: 1px solid rgba(74, 29, 45, 0.1);
+  box-shadow: 4px 4px 10px rgba(74, 29, 45, 0.1), -3px -3px 8px rgba(255, 253, 250, 0.85);
+}
+.aw-boutique-angle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.aw-boutique-angle-thumb-wrap {
+  width: 36px;
+  height: 46px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(74, 29, 45, 0.08);
+  flex-shrink: 0;
+}
+.aw-boutique-angle-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.aw-boutique-row-status {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.aw-boutique-row-status--info {
+  background: rgba(74, 29, 45, 0.08);
+  color: #4A1D2D;
+}
+.aw-boutique-row-status--success {
+  background: rgba(24, 122, 72, 0.12);
+  color: #155E39;
+}
+.aw-boutique-row-status--error {
+  background: rgba(176, 38, 56, 0.12);
+  color: #8E1B2B;
+}
+.aw-boutique-save-bar {
+  margin-top: 16px;
+}
+
+/* Dark Theme Parity */
+html[data-theme="dark"] .aw-boutique-live-frame {
+  background-color: #1B1216;
+  border-color: rgba(228, 196, 139, 0.14);
+  box-shadow: inset 6px 6px 14px rgba(0, 0, 0, 0.68), inset -4px -4px 10px rgba(143, 45, 80, 0.18);
+}
+html[data-theme="dark"] .aw-boutique-media-box,
+html[data-theme="dark"] .aw-boutique-angles-details {
+  background-color: #170F13;
+  border-color: rgba(228, 196, 139, 0.12);
+  box-shadow: inset 4px 4px 10px rgba(0, 0, 0, 0.62), inset -3px -3px 8px rgba(143, 45, 80, 0.15);
+}
+html[data-theme="dark"] .aw-boutique-checkerboard {
+  border-color: rgba(228, 196, 139, 0.18);
+  background-color: #24191E;
+  background-image:
+    linear-gradient(45deg, rgba(228, 196, 139, 0.14) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(228, 196, 139, 0.14) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(228, 196, 139, 0.14) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(228, 196, 139, 0.14) 75%);
+}
+html[data-theme="dark"] .aw-boutique-angle-slot {
+  background-color: #1B1216;
+  border-color: rgba(228, 196, 139, 0.12);
+  box-shadow: 5px 5px 12px rgba(0, 0, 0, 0.56), -3px -3px 8px rgba(100, 40, 62, 0.18);
+}
+html[data-theme="dark"] .aw-boutique-offset-control,
+html[data-theme="dark"] .aw-boutique-3d-box {
+  border-top-color: rgba(228, 196, 139, 0.16);
+}
+html[data-theme="dark"] .aw-boutique-range {
+  accent-color: #E4C48B;
+}
+html[data-theme="dark"] .aw-boutique-row-status--info {
+  background: rgba(228, 196, 139, 0.12);
+  color: #E4C48B;
+}
+html[data-theme="dark"] .aw-boutique-row-status--success {
+  background: rgba(52, 199, 121, 0.14);
+  color: #7EE2A8;
+}
+html[data-theme="dark"] .aw-boutique-row-status--error {
+  background: rgba(240, 82, 102, 0.16);
+  color: #FF9BA8;
+}
+
+@media (max-width: 980px) {
+  .aw-boutique-item-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aw-boutique-studio-packs {
+    grid-column: 1 / -1;
+  }
+  .aw-boutique-media-grid {
+    grid-template-columns: 1fr;
+  }
+  .aw-boutique-angles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .aw-boutique-room-grid,
+  .aw-boutique-atmosphere-row,
+  .aw-boutique-media-box,
+  .aw-boutique-angles-grid {
+    grid-template-columns: 1fr;
+  }
+  .aw-boutique-checkerboard,
+  .aw-boutique-model-wrap {
+    width: 100%;
+    height: 170px;
+  }
+  .aw-boutique-live-stage {
+    min-height: 250px;
+  }
+  .aw-live-rail-bar {
+    margin: 26px 14px 0;
+  }
+  .aw-live-rail-track {
+    padding: 0 14px 20px;
+    justify-content: flex-start;
+  }
+}
+/* ==========================================================================
+   V12: PDP 360° Video Tab, Shared Manual Scrub Stage, Catalog Quick-360° Modal
+        & Admin Boutique Studio Video 360° Controls
+   ========================================================================== */
+
+/* PDP 2-Tab Pill Switcher (Photos / 360°) */
+.pdp-media-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background-color: #EFE7DF;
+  border: 1px solid rgba(74, 29, 45, 0.14);
+  box-shadow: inset 3px 3px 7px rgba(74, 29, 45, 0.1), inset -3px -3px 7px rgba(255, 253, 250, 0.85);
+}
+.pdp-media-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4A1D2D;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.pdp-media-tab:hover {
+  color: #64283E;
+}
+.pdp-media-tab.is-active {
+  background: #64283E;
+  color: #FFFCF8;
+  border-color: rgba(177, 139, 86, 0.45);
+  box-shadow: 0 6px 14px rgba(74, 29, 45, 0.24);
+}
+.pdp-media-tab .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Warm-Cream (#F4EEE7) Manual Finger-Scrub 360° Video Stage */
+.v360-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background-color: #F4EEE7;
+  border: 1px solid rgba(74, 29, 45, 0.14);
+  box-shadow: 0 12px 28px rgba(74, 29, 45, 0.08);
+  color: #382B29;
+}
+.v360-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.v360-stage-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4A1D2D;
+}
+.v360-deg-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background-color: #64283E;
+  color: #FFFCF8;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.v360-viewport {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: #F4EEE7;
+  border: 1px solid rgba(177, 139, 86, 0.28);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.v360-viewport.is-dragging {
+  cursor: grabbing;
+}
+.v360-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  background-color: #F4EEE7;
+}
+.v360-drag-hint {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(56, 43, 41, 0.82);
+  color: #FFFCF8;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  transition: opacity 220ms ease;
+}
+html[dir="rtl"] .v360-drag-hint {
+  transform: translateX(50%);
+}
+.v360-drag-hint.is-hidden {
+  opacity: 0;
+}
+.v360-drag-hint .icon {
+  width: 14px;
+  height: 14px;
+}
+.v360-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.v360-slider {
+  width: 100%;
+  accent-color: #64283E;
+  cursor: pointer;
+}
+.v360-angle-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.v360-angle-btn {
+  min-height: 32px;
+  min-width: 52px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 29, 45, 0.18);
+  background-color: #FFFCF8;
+  color: #4A1D2D;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.v360-angle-btn:hover {
+  border-color: #B18B56;
+}
+.v360-angle-btn.is-active {
+  background-color: #64283E;
+  border-color: #64283E;
+  color: #FFFCF8;
+}
+
+/* Catalog Card Quick-360° Pill Button */
+.card-360-btn {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  inset-inline-start: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 196, 139, 0.7);
+  background: rgba(74, 29, 45, 0.9);
+  color: #FFFCF8;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px rgba(40, 14, 24, 0.25);
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+.card-360-btn:hover {
+  background: #64283E;
+  border-color: #E4C48B;
+  transform: scale(1.06);
+}
+.card-360-btn:focus-visible {
+  outline: 2px solid #E4C48B;
+  outline-offset: 2px;
+}
+
+/* Catalog Quick-360° Modal */
+body.is-quick-360-open {
+  overflow: hidden;
+}
+.quick-360-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.quick-360-modal[hidden] {
+  display: none;
+}
+.quick-360-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(27, 18, 22, 0.68);
+  backdrop-filter: blur(6px);
+}
+.quick-360-dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  max-height: 92vh;
+  overflow-y: auto;
+  border-radius: 24px;
+  background-color: #F4EEE7;
+  border: 1px solid rgba(177, 139, 86, 0.4);
+  box-shadow: 0 24px 60px rgba(27, 18, 22, 0.36);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #382B29;
+}
+.quick-360-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.quick-360-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.quick-360-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #8F2D50;
+}
+.quick-360-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #382B29;
+  line-height: 1.35;
+}
+.quick-360-close {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(74, 29, 45, 0.18);
+  background: #FFFCF8;
+  color: #4A1D2D;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.quick-360-close:hover {
+  background: #64283E;
+  color: #FFFCF8;
+}
+.quick-360-body .v360-stage {
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background-color: #F4EEE7;
+}
+.quick-360-body .v360-viewport {
+  max-height: 54vh;
+}
+.quick-360-footer {
+  display: flex;
+  justify-content: stretch;
+}
+.quick-360-cta {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Admin Boutique Studio Video 360° Box */
+.aw-boutique-video360-box {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(74, 29, 45, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.aw-boutique-video360-box .aw-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.aw-boutique-video360-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Dark Theme Parity (keeping 360° video stage warm cream #F4EEE7 for abaya lighting match) */
+html[data-theme="dark"] .pdp-media-switcher {
+  background-color: #1B1216;
+  border-color: rgba(228, 196, 139, 0.2);
+  box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.62), inset -2px -2px 6px rgba(143, 45, 80, 0.16);
+}
+html[data-theme="dark"] .pdp-media-tab {
+  color: #E4D0AE;
+}
+html[data-theme="dark"] .pdp-media-tab.is-active {
+  background: #A84B6B;
+  color: #FFFCF8;
+}
+html[data-theme="dark"] .card-360-btn {
+  background: rgba(27, 18, 22, 0.9);
+  border-color: #E4C48B;
+  color: #E4C48B;
+}
+html[data-theme="dark"] .card-360-btn:hover {
+  background: #A84B6B;
+  color: #FFFCF8;
+}
+html[data-theme="dark"] .aw-boutique-video360-box {
+  border-top-color: rgba(228, 196, 139, 0.16);
+}
+
+@media (max-width: 760px) {
+  .card-360-btn {
+    top: 6px;
+    inset-inline-start: 6px;
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 11px;
+  }
+  .quick-360-dialog {
+    padding: 14px;
+    border-radius: 20px;
+  }
+}

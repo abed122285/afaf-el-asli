@@ -68,10 +68,12 @@ export function buildContentSecurityPolicy(env = process.env) {
   return [
     "default-src 'self'",
     `img-src ${imgSrc.join(" ")}`,
+    "media-src 'self' https: blob: data:",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     `script-src ${scriptSrc.join(" ")}`,
     "font-src 'self' https://fonts.gstatic.com",
     `connect-src ${connectSrc.join(" ")}`,
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

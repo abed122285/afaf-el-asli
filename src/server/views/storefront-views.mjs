@@ -292,7 +292,52 @@ function renderAtelierArchSvg({ variant = "hero" } = {}) {
   </svg>`;
 }
 
-function renderProductCard(product, locale) {
+function resolveVideo360Entry(product, video360Map = {}) {
+  if (!product) return null;
+  const map = video360Map && typeof video360Map === "object" ? video360Map : {};
+  const idKey = product.id != null ? String(product.id) : "";
+  const slugKey = product.slug ? String(product.slug).trim().toLowerCase() : "";
+  const rawEntry = (idKey && map[idKey]) || (slugKey && map[slugKey]) || null;
+  const video360Url =
+    (rawEntry && typeof rawEntry === "object" && typeof rawEntry.video360Url === "string" && rawEntry.video360Url.trim()) ||
+    (typeof rawEntry === "string" && rawEntry.trim()) ||
+    (typeof product.video360Url === "string" && product.video360Url.trim()) ||
+    "";
+  if (!video360Url) return null;
+  const posterUrl =
+    (rawEntry && typeof rawEntry === "object" && typeof rawEntry.posterUrl === "string" && rawEntry.posterUrl.trim()) ||
+    extractProductPrimaryImage(product) ||
+    "";
+  return { video360Url, posterUrl };
+}
+
+function renderVideo360Stage({ locale = "ar", video360Url = "", posterUrl = "", productName = "", stageId = "pdp" } = {}) {
+  const loc = resolveLocale(locale);
+  const sliderId = `v360-slider-${stageId}`;
+  const dragHint = pickText(loc, "اسحبي يميناً ويساراً لتدوير العباية 360°", "Glissez horizontalement pour pivoter à 360°");
+  return `<div class="v360-stage" data-video360-stage data-video360-src="${escapeHtml(video360Url)}" data-video360-poster="${escapeHtml(posterUrl)}">
+    <div class="v360-stage-head">
+      <span class="v360-stage-label">${ICONS.rotate360}<span>${escapeHtml(pickText(loc, "معاينة تفاعلية 360°", "Vue interactive 360°"))}</span></span>
+      <span class="v360-deg-pill" data-video360-deg aria-live="polite">0°</span>
+    </div>
+    <div class="v360-viewport" data-video360-viewport aria-label="${escapeHtml(productName ? `${productName} 360°` : "360°")}">
+      <video class="v360-video" data-video360-video${video360Url ? ` src="${escapeHtml(video360Url)}"` : ""}${posterUrl ? ` poster="${escapeHtml(posterUrl)}"` : ""} muted playsinline preload="metadata"></video>
+      <div class="v360-drag-hint" data-video360-hint aria-hidden="true">${ICONS.rotate360}<span>${escapeHtml(dragHint)}</span></div>
+    </div>
+    <div class="v360-controls">
+      <label class="sr-only" for="${escapeHtml(sliderId)}">${escapeHtml(pickText(loc, "تدوير 360 درجة", "Rotation 360 degrés"))}</label>
+      <input id="${escapeHtml(sliderId)}" class="v360-slider" type="range" min="0" max="360" step="1" value="0" data-video360-slider>
+      <div class="v360-angle-pills" role="group" aria-label="${escapeHtml(pickText(loc, "زوايا سريعة", "Angles rapides"))}">
+        <button type="button" class="v360-angle-btn is-active" data-video360-angle="0">0°</button>
+        <button type="button" class="v360-angle-btn" data-video360-angle="90">90°</button>
+        <button type="button" class="v360-angle-btn" data-video360-angle="180">180°</button>
+        <button type="button" class="v360-angle-btn" data-video360-angle="270">270°</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderProductCard(product, locale, video360Map = {}) {
   const loc = resolveLocale(locale);
   const name = resolveProductName(product, loc);
   const price = resolveProductPrice(product, loc);
@@ -347,14 +392,20 @@ function renderProductCard(product, locale) {
 
   const slug = product.slug || product.id || "";
   const productId = product.id || slug;
+  const productUrl = `/${loc}/products/${slug}`;
+  const video360Entry = resolveVideo360Entry(product, video360Map);
+  const quick360BtnHtml = video360Entry
+    ? `<button type="button" class="card-360-btn" data-quick-360-btn data-video-360-url="${escapeHtml(video360Entry.video360Url)}" data-video-360-poster="${escapeHtml(video360Entry.posterUrl)}" data-product-title="${escapeHtml(name)}" data-product-url="${escapeHtml(productUrl)}" aria-label="${escapeHtml(pickText(loc, `معاينة 360° — ${name}`, `Aperçu 360° — ${name}`))}">360°</button>`
+    : "";
 
   return `<article class="product-card" data-product-card data-product-id="${escapeHtml(String(productId))}" data-tilt-3d data-reveal>
     <div class="product-media">
       <div class="tilt-sheen" aria-hidden="true"></div>
-      <a class="product-media-link" href="/${loc}/products/${escapeHtml(String(slug))}">
+      <a class="product-media-link" href="${escapeHtml(productUrl)}">
         ${mediaHtml}
         <span class="media-note ${inStock ? "in-stock" : "out-of-stock"}">${escapeHtml(stockLabel)}</span>
       </a>
+      ${quick360BtnHtml}
       <button type="button" class="wish-toggle" data-wishlist-toggle data-product-id="${escapeHtml(String(productId))}" aria-label="${escapeHtml(pickText(loc, "إضافة إلى المفضلة", "Ajouter aux favoris"))}">${ICONS.heart}</button>
     </div>
     <div class="product-info">
@@ -870,7 +921,7 @@ export function renderStorefrontShell({
   <meta name="twitter:description" content="${escapeHtml(resolvedDescription)}">
   <meta name="twitter:image" content="${escapeHtml(resolvedOgImage)}">
   <script type="application/ld+json">${globalJsonLd}</script>
-  <script src="/assets/theme-init.js?v=10"></script>
+  <script src="/assets/theme-init.js?v=12"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -879,10 +930,10 @@ export function renderStorefrontShell({
   <link rel="stylesheet" href="/assets/components.css?v=10">
   <link rel="stylesheet" href="/assets/vendor/lenis.css">
   <link rel="stylesheet" href="/assets/vendor/photoswipe.css">
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=10">
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=12">
   <script src="/assets/vendor/lenis.min.js" defer></script>
   <script src="/assets/vendor/embla-carousel.umd.js" defer></script>
-  <script src="/assets/atelier-client.js?v=10" defer></script>
+  <script src="/assets/atelier-client.js?v=12" defer></script>
   ${activeNav === "home" ? `<script src="/assets/boutique-client.js?v=2" defer></script>` : ""}
 </head>
 <body class="atelier-body" data-locale="${loc}" data-dir="${dir}">
@@ -977,6 +1028,24 @@ export function renderStorefrontShell({
       </div>
     </div>
   </footer>
+  <div class="quick-360-modal" data-quick-360-modal role="dialog" aria-modal="true" aria-labelledby="quick-360-modal-title" hidden>
+    <div class="quick-360-backdrop" data-quick-360-close></div>
+    <div class="quick-360-dialog">
+      <div class="quick-360-head">
+        <div class="quick-360-title-wrap">
+          <span class="quick-360-eyebrow">${escapeHtml(pickText(loc, "معاينة سريعة 360°", "APERÇU RAPIDE 360°"))}</span>
+          <h2 id="quick-360-modal-title" class="quick-360-title" data-quick-360-title></h2>
+        </div>
+        <button type="button" class="quick-360-close" data-quick-360-close aria-label="${escapeHtml(pickText(loc, "إغلاق المعاينة", "Fermer l'aperçu"))}">&times;</button>
+      </div>
+      <div class="quick-360-body">
+        ${renderVideo360Stage({ locale: loc, stageId: "quick-modal" })}
+      </div>
+      <div class="quick-360-footer">
+        <a class="button button-primary quick-360-cta" data-quick-360-cta href="#">${escapeHtml(pickText(loc, "عرض التفاصيل والطلب", "Voir & Commander"))}</a>
+      </div>
+    </div>
+  </div>
   <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>`;
@@ -985,7 +1054,7 @@ export function renderStorefrontShell({
 /**
  * 2. Homepage
  */
-export function renderHomepage({ locale = "ar", products = [], featuredCategories = [], copyOverrides = {}, railItems = [], roomImage = "" } = {}) {
+export function renderHomepage({ locale = "ar", products = [], featuredCategories = [], copyOverrides = {}, railItems = [], roomImage = "", video360Map = {} } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
   const safeProducts = Array.isArray(products) ? products : [];
@@ -1059,7 +1128,7 @@ export function renderHomepage({ locale = "ar", products = [], featuredCategorie
     .join("");
 
   const featuredHtml = safeProducts.length
-    ? `<div class="product-grid">${safeProducts.map((p) => renderProductCard(p, loc)).join("")}</div>`
+    ? `<div class="product-grid">${safeProducts.map((p) => renderProductCard(p, loc, video360Map)).join("")}</div>`
     : `<div class="surface-card empty-catalog-card" data-empty-catalog data-reveal>
         <div class="empty-catalog-icon">${ICONS.sparkles}</div>
         <h3>${escapeHtml(pickText(loc, "تشكيلة الورشة قيد التجهيز", "Collection atelier en préparation"))}</h3>
@@ -1173,6 +1242,7 @@ export function renderCatalogPage({
   filters = {},
   allCategoryProducts = [],
   activeModel = "",
+  video360Map = {},
 } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
@@ -1269,7 +1339,7 @@ export function renderCatalogPage({
   const hasActiveFilters = Boolean(activeColor || (isAbayas && activeSize) || (!isAbayas && activeFabric) || inStockOnly);
 
   const gridHtml = safeProducts.length
-    ? `<div class="product-grid">${safeProducts.map((p) => renderProductCard(p, loc)).join("")}</div>`
+    ? `<div class="product-grid">${safeProducts.map((p) => renderProductCard(p, loc, video360Map)).join("")}</div>`
     : `<div class="surface-card empty-catalog-card">
         <p>${escapeHtml(
           hasActiveFilters
@@ -1482,6 +1552,7 @@ export function renderProductDetailPage({
   wilayas = [],
   matchingHijabs = [],
   copyOverrides = {},
+  video360Map = {},
 } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
@@ -1628,6 +1699,25 @@ export function renderProductDetailPage({
   const modelViewerHtml = model3dUrl
     ? `<div class="model-viewer-card" data-model-3d-viewer>
         <model-viewer src="${escapeHtml(model3dUrl)}" alt="${escapeHtml(name)} 3D" camera-controls auto-rotate ar loading="lazy" shadow-intensity="1"></model-viewer>
+      </div>`
+    : "";
+
+  const pdpVideo360Entry = resolveVideo360Entry(product, video360Map);
+  const pdpMediaSwitcherHtml = pdpVideo360Entry
+    ? `<div class="pdp-media-switcher" data-pdp-media-switcher role="tablist" aria-label="${escapeHtml(pickText(loc, "طريقة عرض المنتج", "Mode d'affichage produit"))}">
+        <button type="button" class="pdp-media-tab is-active" data-pdp-media-tab="photos" role="tab" aria-selected="true" aria-pressed="true">${escapeHtml(pickText(loc, "الصور", "Photos"))}</button>
+        <button type="button" class="pdp-media-tab" data-pdp-media-tab="360" role="tab" aria-selected="false" aria-pressed="false">${ICONS.rotate360}<span>${escapeHtml(pickText(loc, "عرض 360°", "Vue 360°"))}</span></button>
+      </div>`
+    : "";
+  const pdpVideo360PanelHtml = pdpVideo360Entry
+    ? `<div class="pdp-media-panel pdp-media-panel--360" data-pdp-media-panel="360" hidden>
+        ${renderVideo360Stage({
+          locale: loc,
+          video360Url: pdpVideo360Entry.video360Url,
+          posterUrl: pdpVideo360Entry.posterUrl,
+          productName: name,
+          stageId: "pdp",
+        })}
       </div>`
     : "";
 
@@ -1999,9 +2089,13 @@ export function renderProductDetailPage({
 
       <div class="product-layout">
         <div class="product-gallery-col">
-          <div class="product-gallery-main">${mainGalleryHtml}</div>
-          ${thumbsHtml}
-          ${viewer360Html}
+          ${pdpMediaSwitcherHtml}
+          <div class="pdp-media-panel" data-pdp-media-panel="photos">
+            <div class="product-gallery-main">${mainGalleryHtml}</div>
+            ${thumbsHtml}
+          </div>
+          ${pdpVideo360PanelHtml}
+          ${pdpVideo360Entry && !has360 ? "" : viewer360Html}
           ${modelViewerHtml}
         </div>
 
@@ -2178,7 +2272,7 @@ export function renderProductDetailPage({
                 </div>
                 <a class="size-guide-link" href="/${loc}/hijabs">${escapeHtml(pickText(loc, "عرض كل الحجابات", "Voir tous les hijabs"))}</a>
               </div>
-              <div class="product-grid">${matchingHijabs.map((h) => renderProductCard(h, loc)).join("")}</div>
+              <div class="product-grid">${matchingHijabs.map((h) => renderProductCard(h, loc, video360Map)).join("")}</div>
             </section>`
           : ""
       }
@@ -2220,7 +2314,7 @@ export function renderProductDetailPage({
 /**
  * 5. Smart Search Page (/search)
  */
-export function renderSearchPage({ locale = "ar", query = "", results = [] } = {}) {
+export function renderSearchPage({ locale = "ar", query = "", results = [], video360Map = {} } = {}) {
   const loc = resolveLocale(locale);
   const t = getDictionary(loc);
   const safeQuery = typeof query === "string" ? query.trim() : "";
@@ -2234,7 +2328,7 @@ export function renderSearchPage({ locale = "ar", query = "", results = [] } = {
           `${safeResults.length} résultat(s) trouvé(s) pour « ${safeQuery} »`,
         ),
       )}</p>
-      <div class="product-grid">${safeResults.map((p) => renderProductCard(p, loc)).join("")}</div>`
+      <div class="product-grid">${safeResults.map((p) => renderProductCard(p, loc, video360Map)).join("")}</div>`
     : `<div class="surface-card empty-catalog-card">
         <p>${escapeHtml(
           safeQuery

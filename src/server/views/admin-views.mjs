@@ -1259,10 +1259,10 @@ export function renderAdminLoginPage({ locale = "ar", csrfToken = "" } = {}) {
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(t(loc, "تسجيل دخول الإدارة — عفاف الأصلي", "Connexion Administration — AFAF EL ASLI"))}</title>
-  <script src="/assets/theme-init.js?v=10"></script>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=10" />
+  <script src="/assets/theme-init.js?v=12"></script>
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=12" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=10" defer></script>
+  <script src="/assets/atelier-client.js?v=12" defer></script>
 </head>
 <body class="aw-body aw-admin-login-page">
   <main class="aw-login-shell" aria-label="${escapeHtml(t(loc, "بوابة الإدارة", "Portail d'administration"))}">
@@ -1422,10 +1422,10 @@ export function renderAdminShell({
   <meta name="robots" content="noindex, nofollow" />
   <meta name="csrf-token" content="${escapeHtml(csrfToken)}" />
   <title>${escapeHtml(resolvedTitle)} — AFAF EL ASLI</title>
-  <script src="/assets/theme-init.js?v=10"></script>
-  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=10" />
+  <script src="/assets/theme-init.js?v=12"></script>
+  <link rel="stylesheet" href="/assets/atelier-wine-v2.css?v=12" />
   <style>${ADMIN_LUXURY_STYLES}</style>
-  <script src="/assets/atelier-client.js?v=10" defer></script>
+  <script src="/assets/atelier-client.js?v=12" defer></script>
 </head>
 <body class="aw-body aw-admin-body">
   <a class="aw-skip-link" href="#admin-main-content">${escapeHtml(t(loc, "تخطي إلى المحتوى الرئيسي", "Aller au contenu principal"))}</a>
@@ -2977,8 +2977,21 @@ export function renderAdminAuditLogView({ locale = "ar", auditData = {}, actor =
 }
 
 // ---------------------------------------------------------------------------
-// 16. Admin Boutique Manager View (Showroom Backdrop + Rail Products Manager)
+// 16. Admin Boutique Studio View (V11 Live Preview + Cutout + 3D + 4-Angle Studio)
 // ---------------------------------------------------------------------------
+
+const BOUTIQUE_LIGHTING_OPTIONS = [
+  { value: "warm", ar: "دافئة فاخرة", fr: "Chaude" },
+  { value: "bright", ar: "استوديو ساطع", fr: "Studio lumineux" },
+  { value: "evening", ar: "مسائية ناعمة", fr: "Soirée tamisée" },
+];
+
+const BOUTIQUE_ANGLE_SLOTS = [
+  { index: 0, ar: "أمام", fr: "Face" },
+  { index: 1, ar: "يمين", fr: "Droite" },
+  { index: 2, ar: "خلف", fr: "Dos" },
+  { index: 3, ar: "يسار", fr: "Gauche" },
+];
 
 export function renderAdminBoutiqueView({ locale = "ar", products = [], boutiqueConfig = {}, actor = null } = {}) {
   const loc = resolveLocale(locale);
@@ -2992,6 +3005,10 @@ export function renderAdminBoutiqueView({ locale = "ar", products = [], boutique
     (typeof boutiqueConfig?.roomImage === "string" && boutiqueConfig.roomImage.trim()) ||
     DEFAULT_BOUTIQUE_ROOM_IMAGE;
 
+  const rawLighting = String(boutiqueConfig?.lightingPreset || "warm").trim().toLowerCase();
+  const lightingPreset = ["warm", "bright", "evening"].includes(rawLighting) ? rawLighting : "warm";
+  const showBag = boutiqueConfig?.showBag !== false;
+
   // Map existing boutiqueConfig items by productId or slug
   const configByKey = new Map();
   const rawConfigItems = Array.isArray(boutiqueConfig?.items) ? boutiqueConfig.items : [];
@@ -3002,60 +3019,162 @@ export function renderAdminBoutiqueView({ locale = "ar", products = [], boutique
     if (entry.slug) configByKey.set(String(entry.slug).toLowerCase(), normalized);
   });
 
+  const normalizedItems = publishedProducts.map((p, idx) => {
+    const id = String(p.id || p.product_id || "");
+    const slug = String(p.slug || "");
+    const cfg = configByKey.get(id) || configByKey.get(slug.toLowerCase()) || null;
+    const nameAr = p.translations?.ar?.name || p.name_ar || p.nameAr || slug;
+    const nameFr = p.translations?.fr?.name || p.name_fr || p.nameFr || slug;
+    const displayName = loc === "ar" ? nameAr : nameFr;
+    const secondaryName = loc === "ar" ? nameFr : nameAr;
+    const modelName = p.modelName || p.model_name || p.variants?.[0]?.attributes?.modelName || "";
+    const priceCentimes = p.basePriceCentimes ?? p.base_price_centimes ?? 0;
+
+    const media = Array.isArray(p.media) ? p.media : [];
+    const fallbackModelImg =
+      media.find((m) => m.mediaType === "IMAGE" || m.media_type === "IMAGE")?.url ||
+      media[0]?.url ||
+      `/assets/boutique/model_${idx % 8}.webp`;
+    const fallbackHangerImg =
+      media.find(
+        (m) =>
+          (m.mediaType === "DETAIL_IMAGE" || m.media_type === "DETAIL_IMAGE") &&
+          String(m.url || "").includes("abaya_"),
+      )?.url || `/assets/boutique/abaya_${idx % 8}.webp`;
+
+    const enabled = cfg ? cfg.enabled !== false && cfg.showInBoutique !== false : idx < 8;
+    const displayOrder = safeInt(cfg?.displayOrder ?? cfg?.order ?? idx + 1, idx + 1);
+    const rawCat = String(
+      cfg?.category || cfg?.cat || p.variants?.[0]?.attributes?.boutiqueCategory || "classic",
+    ).toLowerCase();
+    const selectedCat = ["lace", "satin", "cape", "classic"].includes(rawCat) ? rawCat : "classic";
+    const modelImage = (cfg?.modelImage && String(cfg.modelImage).trim()) || fallbackModelImg;
+    const hangerImage = (cfg?.hangerImage && String(cfg.hangerImage).trim()) || fallbackHangerImg;
+    const video360Url = (cfg?.video360Url && String(cfg.video360Url).trim()) || "";
+    const rawAngles = Array.isArray(cfg?.angles) ? cfg.angles : [];
+    const angles = [0, 1, 2, 3].map((slotIdx) =>
+      typeof rawAngles[slotIdx] === "string" ? rawAngles[slotIdx].trim() : "",
+    );
+    const rawOffset = Number(cfg?.hangerOffsetY ?? 0);
+    const hangerOffsetY = Number.isFinite(rawOffset)
+      ? Math.max(-40, Math.min(40, Math.trunc(rawOffset)))
+      : 0;
+
+    return {
+      idx,
+      id,
+      slug,
+      displayName,
+      secondaryName,
+      modelName,
+      priceCentimes,
+      enabled,
+      displayOrder,
+      selectedCat,
+      modelImage,
+      hangerImage,
+      video360Url,
+      angles,
+      hangerOffsetY,
+    };
+  });
+
+  const enabledForPreview = normalizedItems
+    .filter((item) => item.enabled)
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+
+  const livePreviewItemsHtml =
+    enabledForPreview.length === 0
+      ? `<div class="aw-live-empty">${escapeHtml(t(loc, "لا توجد قطع مفعّلة على الرف حالياً", "Aucune pièce activée sur le portant"))}</div>`
+      : enabledForPreview
+          .map((item) => {
+            const angleCount = item.angles.filter(Boolean).length;
+            const badgesHtml =
+              item.video360Url || angleCount >= 2
+                ? `<span class="aw-live-badge aw-live-badge--360">360°</span>`
+                : "";
+            return `<div class="aw-live-hanger-item" data-live-offset-y="${item.hangerOffsetY}" title="${escapeHtml(item.displayName)}">
+              <span class="aw-live-hook" aria-hidden="true"></span>
+              <div class="aw-live-hanger-media">
+                <img src="${escapeHtml(item.hangerImage)}" alt="${escapeHtml(item.displayName)}" loading="lazy" />
+                ${badgesHtml ? `<div class="aw-live-hanger-badges">${badgesHtml}</div>` : ""}
+              </div>
+              <span class="aw-live-hanger-caption">${escapeHtml(item.displayName)}</span>
+            </div>`;
+          })
+          .join("");
+
+  const lightingOptionsHtml = BOUTIQUE_LIGHTING_OPTIONS.map(
+    (opt) =>
+      `<option value="${opt.value}"${opt.value === lightingPreset ? " selected" : ""}>${escapeHtml(t(loc, opt.ar, opt.fr))}</option>`,
+  ).join("");
+
   const productCardsHtml =
-    publishedProducts.length === 0
+    normalizedItems.length === 0
       ? `<div class="aw-empty-state">
           <span class="aw-empty-icon">${icon("sparkles")}</span>
           <p class="aw-empty-title">${escapeHtml(t(loc, "لا توجد منتجات منشورة بعد", "Aucun produit publié pour le moment"))}</p>
           <p class="aw-empty-desc">${escapeHtml(t(loc, "انشري منتجات العبايات أولاً في قسم المنتجات لتظهر هنا على رف البوتيك.", "Publiez vos abayas dans la section Produits pour les afficher sur le portant du showroom."))}</p>
         </div>`
-      : publishedProducts
-          .map((p, idx) => {
-            const id = String(p.id || p.product_id || "");
-            const slug = String(p.slug || "");
-            const cfg = configByKey.get(id) || configByKey.get(slug.toLowerCase()) || null;
-            const nameAr = p.translations?.ar?.name || p.name_ar || p.nameAr || slug;
-            const nameFr = p.translations?.fr?.name || p.name_fr || p.nameFr || slug;
-            const modelName = p.modelName || p.model_name || p.variants?.[0]?.attributes?.modelName || "";
-            const priceCentimes = p.basePriceCentimes ?? p.base_price_centimes ?? 0;
-
-            const media = Array.isArray(p.media) ? p.media : [];
-            const fallbackModelImg =
-              media.find((m) => m.mediaType === "IMAGE" || m.media_type === "IMAGE")?.url ||
-              media[0]?.url ||
-              `/assets/boutique/model_${idx % 8}.webp`;
-            const fallbackHangerImg =
-              media.find(
-                (m) =>
-                  (m.mediaType === "DETAIL_IMAGE" || m.media_type === "DETAIL_IMAGE") &&
-                  String(m.url || "").includes("abaya_"),
-              )?.url || `/assets/boutique/abaya_${idx % 8}.webp`;
-
-            const enabled = cfg ? cfg.enabled !== false && cfg.showInBoutique !== false : idx < 8;
-            const displayOrder = safeInt(cfg?.displayOrder ?? cfg?.order ?? idx + 1, idx + 1);
-            const rawCat = String(
-              cfg?.category || cfg?.cat || p.variants?.[0]?.attributes?.boutiqueCategory || "classic",
-            ).toLowerCase();
-            const selectedCat = ["lace", "satin", "cape", "classic"].includes(rawCat) ? rawCat : "classic";
-            const modelImage = (cfg?.modelImage && String(cfg.modelImage).trim()) || fallbackModelImg;
-            const hangerImage = (cfg?.hangerImage && String(cfg.hangerImage).trim()) || fallbackHangerImg;
+      : normalizedItems
+          .map((item) => {
+            const {
+              idx,
+              id,
+              slug,
+              displayName,
+              secondaryName,
+              modelName,
+              priceCentimes,
+              enabled,
+              displayOrder,
+              selectedCat,
+              modelImage,
+              hangerImage,
+              video360Url,
+              angles,
+              hangerOffsetY,
+            } = item;
 
             const catOptionsHtml = BOUTIQUE_CATEGORY_OPTIONS.map(
               (opt) =>
                 `<option value="${opt.value}"${opt.value === selectedCat ? " selected" : ""}>${escapeHtml(t(loc, opt.ar, opt.fr))}</option>`,
             ).join("");
 
-            return `<article class="aw-boutique-item-card" data-boutique-item-row data-product-id="${escapeHtml(id)}" data-product-slug="${escapeHtml(slug)}">
+            const offsetLabel =
+              hangerOffsetY > 0 ? `+${hangerOffsetY}px` : `${hangerOffsetY}px`;
+            const angleCount = angles.filter(Boolean).length;
+
+            const anglesGridHtml = BOUTIQUE_ANGLE_SLOTS.map((slot) => {
+              const angleVal = angles[slot.index] || "";
+              const labelText = t(loc, slot.ar, slot.fr);
+              return `<div class="aw-boutique-angle-slot">
+                <div class="aw-boutique-angle-head">
+                  <label class="aw-label" for="btq-angle-${idx}-${slot.index}">${escapeHtml(labelText)}</label>
+                  <div class="aw-boutique-angle-thumb-wrap">
+                    <img class="aw-boutique-angle-thumb" src="${escapeHtml(angleVal)}" alt="${escapeHtml(labelText)}" data-b-angle-thumb="${slot.index}"${angleVal ? "" : " hidden"} loading="lazy" />
+                  </div>
+                </div>
+                <input id="btq-angle-${idx}-${slot.index}" class="aw-input aw-input--sm" type="text" dir="ltr" placeholder="/assets/boutique/studio/..." value="${escapeHtml(angleVal)}" data-b-angle="${slot.index}"${canWrite ? "" : " disabled"} />
+                ${
+                  canWrite
+                    ? `<input class="aw-boutique-file-input" type="file" accept="image/webp,image/png,image/jpeg,image/*" data-b-angle-file="${slot.index}" aria-label="${escapeHtml(t(loc, `رفع زاوية ${slot.ar}`, `Téléverser angle ${slot.fr}`))}" />`
+                    : ""
+                }
+              </div>`;
+            }).join("");
+
+            return `<article class="aw-boutique-item-card" data-boutique-item-row data-product-id="${escapeHtml(id)}" data-product-slug="${escapeHtml(slug)}" data-product-name="${escapeHtml(displayName)}">
               <div class="aw-boutique-item-head">
                 <div>
-                  <div class="aw-cell-primary">${escapeHtml(loc === "ar" ? nameAr : nameFr)}</div>
+                  <div class="aw-cell-primary">${escapeHtml(displayName)}</div>
                   <div class="aw-cell-secondary">
-                    ${escapeHtml(loc === "ar" ? nameFr : nameAr)} · <code>${escapeHtml(slug)}</code> · ${escapeHtml(safeMoney(priceCentimes, loc))}
+                    ${escapeHtml(secondaryName)} · <code>${escapeHtml(slug)}</code> · ${escapeHtml(safeMoney(priceCentimes, loc))}
                     ${modelName ? ` · <span class="aw-badge aw-badge--wine">${escapeHtml(modelName)}</span>` : ""}
                   </div>
                 </div>
                 <label class="aw-neo-switch">
-                  <input type="checkbox" name="showInBoutique" value="true" data-boutique-item-enabled${enabled ? " checked" : ""}${canWrite ? "" : " disabled"} />
+                  <input type="checkbox" name="showInBoutique" value="true" data-b-enabled${enabled ? " checked" : ""}${canWrite ? "" : " disabled"} />
                   <span>${escapeHtml(t(loc, "إظهار في البوتيك", "Afficher"))}</span>
                 </label>
               </div>
@@ -3063,63 +3182,159 @@ export function renderAdminBoutiqueView({ locale = "ar", products = [], boutique
               <div class="aw-boutique-item-controls">
                 <div class="aw-field">
                   <label class="aw-label" for="btq-order-${idx}">${escapeHtml(t(loc, "الترتيب", "Ordre"))}</label>
-                  <input id="btq-order-${idx}" class="aw-input aw-input--sm" type="number" min="1" max="99" step="1" name="displayOrder" value="${displayOrder}" data-boutique-item-order${canWrite ? "" : " disabled"} />
+                  <input id="btq-order-${idx}" class="aw-input aw-input--sm" type="number" min="1" max="99" step="1" name="displayOrder" value="${displayOrder}" data-b-order${canWrite ? "" : " disabled"} />
                 </div>
                 <div class="aw-field">
                   <label class="aw-label" for="btq-cat-${idx}">${escapeHtml(t(loc, "تصنيف الرف", "Catégorie du portant"))}</label>
-                  <select id="btq-cat-${idx}" class="aw-select aw-select--sm" name="boutiqueCategory" data-boutique-item-cat${canWrite ? "" : " disabled"}>
+                  <select id="btq-cat-${idx}" class="aw-select aw-select--sm" name="boutiqueCategory" data-b-cat${canWrite ? "" : " disabled"}>
                     ${catOptionsHtml}
                   </select>
                 </div>
+                ${
+                  canWrite
+                    ? `<div class="aw-boutique-studio-packs">
+                        <span class="aw-label">${escapeHtml(t(loc, "حزم الاستوديو الجاهزة (بنقرة واحدة)", "Packs Studio prêts (1 clic)"))}</span>
+                        <div class="aw-boutique-pack-btns">
+                          <button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-b-apply-studio="black">
+                            ${icon("sparkles")}
+                            <span>${escapeHtml(t(loc, "تطبيق حزمة الاستوديو — أسود", "Pack Studio — Noir"))}</span>
+                          </button>
+                          <button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-b-apply-studio="navy">
+                            ${icon("sparkles")}
+                            <span>${escapeHtml(t(loc, "تطبيق حزمة الاستوديو — كحلي", "Pack Studio — Bleu Nuit"))}</span>
+                          </button>
+                        </div>
+                      </div>`
+                    : ""
+                }
               </div>
 
               <div class="aw-boutique-media-grid">
-                <div class="aw-boutique-media-box">
-                  <img class="aw-boutique-thumb" src="${escapeHtml(modelImage)}" alt="${escapeHtml(t(loc, "صورة على العارضة", "Photo sur mannequin"))}" data-boutique-model-preview loading="lazy" />
+                <div class="aw-boutique-media-box aw-boutique-media-box--hanger">
+                  <div class="aw-boutique-checkerboard">
+                    <img class="aw-boutique-thumb aw-boutique-thumb--hanger" src="${escapeHtml(hangerImage)}" alt="${escapeHtml(t(loc, "صورة العلاقة الشفافة", "Image cintre transparent"))}" data-b-hanger-thumb loading="lazy" />
+                  </div>
                   <div class="aw-boutique-media-inputs">
-                    <label class="aw-label" for="btq-model-url-${idx}">${escapeHtml(t(loc, "صورة العارضة (URL أو رفع)", "Image mannequin (URL ou fichier)"))}</label>
-                    <input id="btq-model-url-${idx}" class="aw-input aw-input--sm" type="text" dir="ltr" name="modelImage" value="${escapeHtml(modelImage)}" data-boutique-model-url${canWrite ? "" : " disabled"} />
+                    <label class="aw-label" for="btq-hanger-url-${idx}">${escapeHtml(t(loc, "صورة العلاقة الشفافة (PNG / WebP)", "Image cintre transparent (PNG / WebP)"))}</label>
+                    <input id="btq-hanger-url-${idx}" class="aw-input aw-input--sm" type="text" dir="ltr" name="hangerImage" value="${escapeHtml(hangerImage)}" data-b-hanger-url${canWrite ? "" : " disabled"} />
                     ${
                       canWrite
-                        ? `<input type="file" accept="image/webp,image/png,image/jpeg,image/*" data-boutique-model-file aria-label="${escapeHtml(t(loc, "رفع صورة العارضة", "Téléverser image mannequin"))}" />`
+                        ? `<div class="aw-boutique-hanger-actions">
+                            <input class="aw-boutique-file-input" type="file" accept="image/webp,image/png,image/jpeg,image/*" data-b-hanger-file aria-label="${escapeHtml(t(loc, "رفع صورة العلاقة", "Téléverser image cintre"))}" />
+                            <button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-b-remove-bg>
+                              ${icon("sparkles")}
+                              <span>${escapeHtml(t(loc, "إزالة الخلفية البيضاء تلقائياً", "Supprimer le fond blanc"))}</span>
+                            </button>
+                          </div>`
                         : ""
                     }
+                    <div class="aw-boutique-offset-control">
+                      <div class="aw-boutique-offset-head">
+                        <label class="aw-label" for="btq-offset-${idx}">${escapeHtml(t(loc, "ارتفاع العلاقة العمودي", "Décalage vertical cintre"))}</label>
+                        <span class="aw-badge aw-badge--gold" data-b-offset-val>${escapeHtml(offsetLabel)}</span>
+                      </div>
+                      <input id="btq-offset-${idx}" class="aw-boutique-range" type="range" min="-40" max="40" step="1" value="${hangerOffsetY}" data-b-offset-y${canWrite ? "" : " disabled"} />
+                    </div>
                   </div>
                 </div>
 
                 <div class="aw-boutique-media-box">
-                  <img class="aw-boutique-thumb aw-boutique-thumb--hanger" src="${escapeHtml(hangerImage)}" alt="${escapeHtml(t(loc, "صورة العلاقة الشفافة", "Image cintre transparent"))}" data-boutique-hanger-preview loading="lazy" />
+                  <div class="aw-boutique-model-wrap">
+                    <img class="aw-boutique-thumb" src="${escapeHtml(modelImage)}" alt="${escapeHtml(t(loc, "صورة على العارضة", "Photo sur mannequin"))}" data-b-model-thumb loading="lazy" />
+                  </div>
                   <div class="aw-boutique-media-inputs">
-                    <label class="aw-label" for="btq-hanger-url-${idx}">${escapeHtml(t(loc, "صورة العلاقة الشفافة (PNG / WebP)", "Image cintre transparent (PNG / WebP)"))}</label>
-                    <input id="btq-hanger-url-${idx}" class="aw-input aw-input--sm" type="text" dir="ltr" name="hangerImage" value="${escapeHtml(hangerImage)}" data-boutique-hanger-url${canWrite ? "" : " disabled"} />
+                    <label class="aw-label" for="btq-model-url-${idx}">${escapeHtml(t(loc, "صورة العارضة (URL أو رفع)", "Image mannequin (URL ou fichier)"))}</label>
+                    <input id="btq-model-url-${idx}" class="aw-input aw-input--sm" type="text" dir="ltr" name="modelImage" value="${escapeHtml(modelImage)}" data-b-model-url${canWrite ? "" : " disabled"} />
                     ${
                       canWrite
-                        ? `<input type="file" accept="image/webp,image/png,image/*" data-boutique-hanger-file aria-label="${escapeHtml(t(loc, "رفع صورة العلاقة", "Téléverser image cintre"))}" />`
+                        ? `<input class="aw-boutique-file-input" type="file" accept="image/webp,image/png,image/jpeg,image/*" data-b-model-file aria-label="${escapeHtml(t(loc, "رفع صورة العارضة", "Téléverser image mannequin"))}" />`
                         : ""
                     }
+
+                    <div class="aw-boutique-video360-box">
+                      <label class="aw-label" for="btq-video360-url-${idx}">
+                        ${icon("sparkles")}
+                        <span>${escapeHtml(t(loc, "فيديو الدوران 360° (MP4)", "Vidéo rotation 360° (MP4)"))}</span>
+                      </label>
+                      <input id="btq-video360-url-${idx}" class="aw-input aw-input--sm" type="text" dir="ltr" name="video360Url" placeholder="/assets/boutique/videos/black-abaya-360.mp4" value="${escapeHtml(video360Url)}" data-b-video360-url${canWrite ? "" : " disabled"} />
+                      ${
+                        canWrite
+                          ? `<div class="aw-boutique-video360-actions">
+                               <button type="button" class="aw-btn aw-btn--soft aw-btn--sm" data-b-apply-video360="black">
+                                 ${icon("sparkles")}
+                                 <span>${escapeHtml(t(loc, "تطبيق فيديو 360° — العباية السوداء", "Appliquer vidéo 360° — Abaya Noire"))}</span>
+                               </button>
+                             </div>
+                             <p class="aw-muted aw-boutique-hint">${escapeHtml(t(loc, "أدخلي مساراً محلياً (/assets/boutique/videos/...) أو رابط MP4 خارجياً (https://...mp4).", "Chemin local (/assets/boutique/videos/...) ou URL MP4 externe (https://...mp4)."))}</p>`
+                          : ""
+                      }
+                    </div>
                   </div>
                 </div>
               </div>
+
+              <details class="aw-boutique-angles-details"${angleCount > 0 ? " open" : ""}>
+                <summary class="aw-boutique-angles-summary">
+                  <span>${escapeHtml(t(loc, "صور الاستوديو بـ 4 زوايا (عرض 360°)", "Photos Studio 4 angles (vue 360°)"))}</span>
+                  <span class="aw-badge aw-badge--wine" data-b-angles-count>${angleCount}/4</span>
+                </summary>
+                <div class="aw-boutique-angles-grid">
+                  ${anglesGridHtml}
+                </div>
+              </details>
+
+              <div class="aw-boutique-row-status" data-b-row-status role="status" aria-live="polite" hidden></div>
             </article>`;
           })
           .join("");
 
   return `
-  <form class="aw-form" method="post" action="/api/admin/boutique-config" data-boutique-config-form data-method="PUT" data-endpoint="/api/admin/boutique-config">
+  <form class="aw-form" method="post" action="/api/admin/boutique-config" data-admin-boutique-form data-method="PUT" data-endpoint="/api/admin/boutique-config">
     <section class="aw-section">
-      <article class="aw-card">
+      <article class="aw-card aw-boutique-live-card">
         <div class="aw-card-header">
           <div class="aw-card-title-row">
             ${icon("sparkles")}
             <div>
-              <h2>${escapeHtml(t(loc, "تخصيص خلفية غرفة العرض", "Personnaliser le décor du showroom"))}</h2>
-              <p class="aw-muted">${escapeHtml(t(loc, "اختاري صورة ديكور البوتيك التفاعلي أو ارفعي صورة جديدة (تُحوّل تلقائياً إلى WebP) أو استعيدي ديكور الورشة الافتراضي.", "Personnalisez l'arrière-plan du showroom interactif par fichier (converti en WebP) ou URL, ou restaurez le décor atelier par défaut."))}</p>
+              <h2>${escapeHtml(t(loc, "المعاينة الحية لرف البوتيك", "Aperçu en direct du portant showroom"))}</h2>
+              <p class="aw-muted">${escapeHtml(t(loc, "تتحدّث المعاينة فوراً عند تغيير الديكور، الإضاءة، الحقيبة، الترتيب، العلاقة، أو فيديو وزوايا 360°.", "L'aperçu se met à jour en temps réel selon le décor, l'éclairage, le sac, l'ordre, le décalage et le badge 360°."))}</p>
             </div>
           </div>
-          <a class="aw-btn aw-btn--soft aw-btn--sm" href="/${loc}/boutique" target="_blank" rel="noopener noreferrer">
-            ${icon("globe")}
-            <span>${escapeHtml(t(loc, "معاينة غرفة البوتيك", "Voir le showroom"))}</span>
-          </a>
+          <div class="aw-boutique-live-header-actions">
+            <span class="aw-badge aw-badge--gold" data-live-enabled-count>${enabledForPreview.length} ${escapeHtml(t(loc, "قطع على الرف", "pièce(s)"))}</span>
+            <a class="aw-btn aw-btn--soft aw-btn--sm" href="/${loc}/boutique" target="_blank" rel="noopener noreferrer">
+              ${icon("globe")}
+              <span>${escapeHtml(t(loc, "فتح غرفة البوتيك", "Ouvrir le showroom"))}</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="aw-boutique-live-frame">
+          <div class="aw-boutique-live-stage" data-boutique-live-preview data-lighting="${escapeHtml(lightingPreset)}">
+            <img class="aw-live-room-bg" src="${escapeHtml(currentRoomImage)}" alt="${escapeHtml(t(loc, "معاينة خلفية غرفة العرض", "Aperçu du décor"))}" data-live-room-img />
+            <div class="aw-live-lighting-overlay" aria-hidden="true"></div>
+            <div class="aw-live-rail-bar" aria-hidden="true"></div>
+            <div class="aw-live-rail-track" data-live-rail-track>
+              ${livePreviewItemsHtml}
+            </div>
+            <div class="aw-live-bag" data-live-bag${showBag ? "" : " hidden"} aria-hidden="true">
+              <img src="/assets/boutique/bag.webp" alt="" />
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="aw-section">
+      <article class="aw-card">
+        <div class="aw-card-header">
+          <div class="aw-card-title-row">
+            ${icon("settings")}
+            <div>
+              <h2>${escapeHtml(t(loc, "ديكور الغرفة وأجواء الإضاءة", "Décor de la salle et ambiance lumineuse"))}</h2>
+              <p class="aw-muted">${escapeHtml(t(loc, "خصّصي خلفية البوتيك، حرارة الإضاءة، وظهور حقيبة التسوق الفاخرة.", "Personnalisez l'arrière-plan du showroom, la chaleur d'éclairage et l'affichage du sac shopping."))}</p>
+            </div>
+          </div>
         </div>
 
         <div class="aw-boutique-room-grid">
@@ -3130,6 +3345,21 @@ export function renderAdminBoutiqueView({ locale = "ar", products = [], boutique
             <div class="aw-field">
               <label class="aw-label" for="boutique-room-url">${escapeHtml(t(loc, "رابط صورة الخلفية (URL أو Data URL)", "URL de l'image de fond (URL ou Data URL)"))}</label>
               <input id="boutique-room-url" class="aw-input" type="text" dir="ltr" name="roomImage" value="${escapeHtml(currentRoomImage)}" data-boutique-room-url${canWrite ? "" : " disabled"} />
+            </div>
+            <div class="aw-boutique-atmosphere-row">
+              <div class="aw-field">
+                <label class="aw-label" for="boutique-lighting">${escapeHtml(t(loc, "أجواء الإضاءة", "Ambiance lumineuse"))}</label>
+                <select id="boutique-lighting" class="aw-select" name="lightingPreset" data-boutique-lighting${canWrite ? "" : " disabled"}>
+                  ${lightingOptionsHtml}
+                </select>
+              </div>
+              <div class="aw-field aw-boutique-bag-toggle-field">
+                <span class="aw-label">${escapeHtml(t(loc, "حقيبة التسوق في المشهد", "Sac shopping dans le showroom"))}</span>
+                <label class="aw-neo-switch">
+                  <input type="checkbox" name="showBag" value="true" data-boutique-show-bag${showBag ? " checked" : ""}${canWrite ? "" : " disabled"} />
+                  <span>${escapeHtml(t(loc, "إظهار الحقيبة الفاخرة", "Afficher le sac"))}</span>
+                </label>
+              </div>
             </div>
             ${
               canWrite
@@ -3156,8 +3386,8 @@ export function renderAdminBoutiqueView({ locale = "ar", products = [], boutique
       <article class="aw-card">
         <div class="aw-card-header">
           <div>
-            <h2>${escapeHtml(t(loc, "المنتجات المعروضة على رف البوتيك", "Produits affichés sur le portant"))}</h2>
-            <p class="aw-muted">${escapeHtml(t(loc, `عدد المنتجات المنشورة المتاحة: ${publishedProducts.length} — حدّدي القطع الظاهرة وترتيبها وصورها.`, `${publishedProducts.length} produit(s) publié(s) — activez les pièces visibles, leur ordre et leurs visuels.`))}</p>
+            <h2>${escapeHtml(t(loc, "استوديو القطع المعروضة على الرف", "Studio des pièces sur le portant"))}</h2>
+            <p class="aw-muted">${escapeHtml(t(loc, `عدد المنتجات المنشورة المتاحة: ${publishedProducts.length} — تحكّمي في العلاقة الشفافة، إزالة الخلفية، الارتفاع، فيديو الدوران 360° (MP4)، وصور الزوايا الأربع.`, `${publishedProducts.length} produit(s) publié(s) — gérez détourage cintre, décalage, vidéo 360° (MP4) et photos 4 angles.`))}</p>
           </div>
           <span class="aw-badge aw-badge--wine">${escapeHtml(t(loc, "مرتبط بالكتالوج الحي", "Synchronisé au catalogue"))}</span>
         </div>
@@ -3166,14 +3396,14 @@ export function renderAdminBoutiqueView({ locale = "ar", products = [], boutique
           ${productCardsHtml}
         </div>
 
-        <div class="aw-form-feedback" data-boutique-feedback data-form-feedback role="alert" aria-live="polite" hidden></div>
+        <div class="aw-form-feedback" data-boutique-status data-form-feedback role="alert" aria-live="polite" hidden></div>
 
         ${
           canWrite
-            ? `<div class="aw-form-actions">
-                <button type="submit" class="aw-btn aw-btn--primary" data-boutique-save-btn>
+            ? `<div class="aw-form-actions aw-boutique-save-bar">
+                <button type="submit" class="aw-btn aw-btn--primary" data-boutique-save>
                   ${icon("check")}
-                  <span>${escapeHtml(t(loc, "حفظ وتحديث غرفة البوتيك", "Enregistrer le showroom"))}</span>
+                  <span>${escapeHtml(t(loc, "حفظ وتحديث استوديو البوتيك", "Enregistrer le studio boutique"))}</span>
                 </button>
               </div>`
             : ""

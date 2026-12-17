@@ -1,8 +1,9 @@
 /**
- * AFAF EL ASLI — Boutique Rail Assets & Live Catalog Resolver
+ * AFAF EL ASLI — Boutique Rail Assets & Live Catalog Resolver (V12)
  *
  * Resolves ONLY real PUBLISHED products from PostgreSQL/SQLite onto the interactive boutique rail.
  * Zero hardcoded fake/demo fallback products: when the catalog has no published items, returns [].
+ * V12 replaces heavyweight .glb 3D models with lightweight manual-scrub 360° studio videos.
  */
 
 export const BOUTIQUE_RAIL_ASSETS = Object.freeze({
@@ -28,6 +29,19 @@ export const BOUTIQUE_RAIL_ASSETS = Object.freeze({
     "abaya_6.webp",
     "abaya_7.webp",
   ]),
+  studioAllowlist: Object.freeze([
+    "black-hanger.webp",
+    "black-front.webp",
+    "black-right.webp",
+    "black-back.webp",
+    "black-left.webp",
+    "navy-hanger.webp",
+    "navy-front.webp",
+    "navy-right.webp",
+    "navy-back.webp",
+    "navy-left.webp",
+  ]),
+  videoAllowlist: Object.freeze(["black-abaya-360.mp4", "black-abaya-360-poster.webp"]),
 });
 
 const VALID_BOUTIQUE_CATS = new Set(["lace", "satin", "cape", "classic"]);
@@ -57,14 +71,48 @@ function inferBoutiqueCat(product, explicitCat = null) {
   return "classic";
 }
 
-function cleanImageUrl(url) {
+export function cleanImageUrl(url) {
   if (typeof url !== "string") return "";
   const trimmed = url.trim();
   if (!trimmed) return "";
-  if (trimmed.startsWith("/") || trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+  if (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("data:image/")
+  ) {
     return trimmed;
   }
   return "";
+}
+
+export function cleanVideoUrl(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (
+    trimmed.startsWith("/assets/boutique/videos/") ||
+    trimmed.startsWith("/api/media/") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://")
+  ) {
+    return trimmed;
+  }
+  return "";
+}
+
+function cleanAnglesArray(rawAngles) {
+  if (!Array.isArray(rawAngles) || rawAngles.length === 0) return [];
+  const cleaned = rawAngles.slice(0, 4).map((entry) => cleanImageUrl(entry));
+  if (!cleaned.some(Boolean)) return [];
+  while (cleaned.length < 4) cleaned.push("");
+  return cleaned;
+}
+
+function clampHangerOffsetY(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(-40, Math.min(40, Math.round(num)));
 }
 
 function resolveColorImage(media, variant, colorCode) {
@@ -91,8 +139,8 @@ function resolveColorImage(media, variant, colorCode) {
   return "";
 }
 
-function mapPublishedProductToRailItem(live, loc, override = null) {
-  const media = Array.isArray(live.media) ? live.media : [];
+function resolveProductFallbackImages(live, override = null) {
+  const media = Array.isArray(live?.media) ? live.media : [];
   const primaryMediaImg =
     cleanImageUrl(media.find((m) => m?.mediaType === "IMAGE" && cleanImageUrl(m.url))?.url) ||
     cleanImageUrl(media.find((m) => cleanImageUrl(m?.url))?.url);
@@ -106,6 +154,24 @@ function mapPublishedProductToRailItem(live, loc, override = null) {
 
   const modelImage = cleanImageUrl(override?.modelImage) || primaryMediaImg || detailMediaImg;
   const hangerImage = cleanImageUrl(override?.hangerImage) || detailMediaImg || modelImage;
+  return { media, modelImage, hangerImage };
+}
+
+function resolveVideo360Poster(video360Url, overridePoster, fallbackImage) {
+  const explicit = cleanImageUrl(overridePoster);
+  if (explicit) return explicit;
+  if (video360Url === "/assets/boutique/videos/black-abaya-360.mp4") {
+    return "/assets/boutique/videos/black-abaya-360-poster.webp";
+  }
+  return fallbackImage || "";
+}
+
+function mapPublishedProductToRailItem(live, loc, override = null) {
+  const { media, modelImage, hangerImage } = resolveProductFallbackImages(live, override);
+  const video360Url = cleanVideoUrl(override?.video360Url);
+  const video360Poster = resolveVideo360Poster(video360Url, override?.video360Poster, hangerImage || modelImage);
+  const angles = cleanAnglesArray(override?.angles);
+  const hangerOffsetY = clampHangerOffsetY(override?.hangerOffsetY);
 
   const colorMap = new Map();
   const variants = (Array.isArray(live.variants) ? live.variants : [])
@@ -162,12 +228,58 @@ function mapPublishedProductToRailItem(live, loc, override = null) {
     catLabel: String(live.modelName || "").trim() || defaultCatLabel,
     modelImage,
     hangerImage,
+    video360Url,
+    video360Poster,
+    angles,
+    hangerOffsetY,
     w,
     h,
     hookX,
     colors: Array.from(colorMap.values()),
     variants,
   };
+}
+
+/**
+ * Builds a plain lookup map keyed by both productId and lowercase slug of PUBLISHED products
+ * to { video360Url, posterUrl } whenever video360Url is non-empty.
+ */
+export function buildVideo360Lookup(catalogProducts = [], boutiqueConfig = null) {
+  const lookup = {};
+  const allProducts = Array.isArray(catalogProducts) ? catalogProducts : [];
+  const publishedProducts = allProducts.filter((p) => p && p.status === "PUBLISHED");
+  if (!publishedProducts.length) return lookup;
+
+  const configItems =
+    boutiqueConfig && Array.isArray(boutiqueConfig.items) && boutiqueConfig.items.length > 0
+      ? boutiqueConfig.items
+      : [];
+  if (!configItems.length) return lookup;
+
+  const byId = new Map(publishedProducts.map((p) => [String(p.id || ""), p]));
+  const bySlug = new Map(publishedProducts.map((p) => [String(p.slug || "").trim().toLowerCase(), p]));
+
+  for (const entry of configItems) {
+    if (!entry || entry.enabled === false) continue;
+    const video360Url = cleanVideoUrl(entry.video360Url);
+    if (!video360Url) continue;
+
+    const pid = entry.productId != null ? String(entry.productId) : "";
+    const slug = entry.slug != null ? String(entry.slug).trim().toLowerCase() : "";
+    const live = (pid && byId.get(pid)) || (slug && bySlug.get(slug)) || null;
+    if (!live) continue;
+
+    const { modelImage, hangerImage } = resolveProductFallbackImages(live, entry);
+    const posterUrl = resolveVideo360Poster(video360Url, entry.video360Poster, hangerImage || modelImage);
+    const record = { video360Url, posterUrl };
+
+    const liveId = live.id != null ? String(live.id) : "";
+    const liveSlug = live.slug != null ? String(live.slug).trim().toLowerCase() : "";
+    if (liveId) lookup[liveId] = record;
+    if (liveSlug) lookup[liveSlug] = record;
+  }
+
+  return lookup;
 }
 
 /**

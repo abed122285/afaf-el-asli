@@ -57,7 +57,32 @@ import {
   renderCustomerAuthPage,
   renderCustomerAccountPage,
 } from "./views/storefront-views.mjs";
-import { BOUTIQUE_RAIL_ASSETS, resolveBoutiqueRailItems } from "../lib/catalog/boutique-defaults.mjs";
+import * as boutiqueDefaults from "../lib/catalog/boutique-defaults.mjs";
+const { BOUTIQUE_RAIL_ASSETS, resolveBoutiqueRailItems } = boutiqueDefaults;
+
+function buildVideo360Map(catalogProducts, boutiqueConfig) {
+  if (typeof boutiqueDefaults.buildVideo360Lookup === "function") {
+    return boutiqueDefaults.buildVideo360Lookup(catalogProducts, boutiqueConfig);
+  }
+  const map = {};
+  const products = Array.isArray(catalogProducts) ? catalogProducts : [];
+  const items = Array.isArray(boutiqueConfig?.items) ? boutiqueConfig.items : [];
+  const byId = new Map(products.map((p) => [String(p?.id || ""), p]));
+  const bySlug = new Map(products.map((p) => [String(p?.slug || "").trim().toLowerCase(), p]));
+  for (const item of items) {
+    if (!item || typeof item !== "object" || item.enabled === false) continue;
+    const url = typeof item.video360Url === "string" ? item.video360Url.trim() : "";
+    if (!url) continue;
+    const pid = typeof item.productId === "string" ? item.productId.trim() : "";
+    const slug = typeof item.slug === "string" ? item.slug.trim().toLowerCase() : "";
+    const matched = (pid && byId.get(pid)) || (slug && bySlug.get(slug)) || null;
+    if (pid) map[pid] = url;
+    if (slug) map[slug] = url;
+    if (matched?.id) map[String(matched.id)] = url;
+    if (matched?.slug) map[String(matched.slug).trim().toLowerCase()] = url;
+  }
+  return map;
+}
 import { renderBoutiquePage } from "./views/boutique-view.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -467,8 +492,12 @@ export function createRequestHandler({
         try {
           const parsed = JSON.parse(rawBody);
           if (parsed && typeof parsed === "object") {
+            const rawLighting = String(parsed.lightingPreset || "").trim().toLowerCase();
+            const lightingPreset = rawLighting === "bright" || rawLighting === "evening" ? rawLighting : "warm";
             const normalized = {
               roomImage: typeof parsed.roomImage === "string" ? parsed.roomImage : "",
+              lightingPreset,
+              showBag: parsed.showBag !== false,
               items: Array.isArray(parsed.items) ? parsed.items : [],
               ...(parsed.updatedAt ? { updatedAt: parsed.updatedAt } : {}),
             };
@@ -483,14 +512,18 @@ export function createRequestHandler({
     } catch {
       // DB unavailable or uninitialized in local memory mode
     }
-    const fallback = _memoryBoutiqueConfig || { roomImage: "", items: [] };
+    const fallback = _memoryBoutiqueConfig || { roomImage: "", lightingPreset: "warm", showBag: true, items: [] };
     _cachedBoutiqueConfig = { ts: now, buster, data: fallback };
     return fallback;
   }
 
   async function saveBoutiqueConfig(config, actorStaff = null) {
+    const rawLighting = String(config?.lightingPreset || "").trim().toLowerCase();
+    const lightingPreset = rawLighting === "bright" || rawLighting === "evening" ? rawLighting : "warm";
     const normalized = {
       roomImage: typeof config?.roomImage === "string" ? config.roomImage : "",
+      lightingPreset,
+      showBag: config?.showBag !== false,
       items: Array.isArray(config?.items) ? config.items : [],
       updatedAt: config?.updatedAt || new Date().toISOString(),
     };
@@ -640,13 +673,134 @@ export function createRequestHandler({
       return;
     }
     if ((req.method === "GET" || req.method === "HEAD") && pathname.startsWith("/assets/boutique/")) {
-      const fileName = pathname.slice("/assets/boutique/".length);
-      if (BOUTIQUE_RAIL_ASSETS.allowlist.includes(fileName)) {
-        const assetPath = join(PROJECT_ROOT, "public", "assets", "boutique", fileName);
-        if (existsSync(assetPath)) {
-          res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400, immutable" });
-          res.end(req.method === "HEAD" ? "" : readFileSync(assetPath));
-          return;
+      const STUDIO_ALLOWLIST = Array.isArray(BOUTIQUE_RAIL_ASSETS.studioAllowlist)
+        ? BOUTIQUE_RAIL_ASSETS.studioAllowlist
+        : [
+            "black-hanger.webp",
+            "black-front.webp",
+            "black-right.webp",
+            "black-back.webp",
+            "black-left.webp",
+            "navy-hanger.webp",
+            "navy-front.webp",
+            "navy-right.webp",
+            "navy-back.webp",
+            "navy-left.webp",
+          ];
+      const VIDEO_ALLOWLIST = Array.isArray(BOUTIQUE_RAIL_ASSETS.videoAllowlist)
+        ? BOUTIQUE_RAIL_ASSETS.videoAllowlist
+        : ["black-abaya-360.mp4", "black-abaya-360-poster.webp"];
+      if (pathname.startsWith("/assets/boutique/videos/")) {
+        const videoFileName = pathname.slice("/assets/boutique/videos/".length);
+        if (
+          !videoFileName.includes("/") &&
+          !videoFileName.includes("\\") &&
+          !videoFileName.includes("..") &&
+          VIDEO_ALLOWLIST.includes(videoFileName)
+        ) {
+          const assetPath = join(PROJECT_ROOT, "public", "assets", "boutique", "videos", videoFileName);
+          if (existsSync(assetPath)) {
+            if (videoFileName.endsWith(".mp4")) {
+              const buf = readFileSync(assetPath);
+              const total = buf.length;
+              const rangeHeader = String(req.headers.range || "").trim();
+              if (rangeHeader) {
+                const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader);
+                if (!match || (match[1] === "" && match[2] === "")) {
+                  res.writeHead(416, {
+                    "Content-Range": `bytes */${total}`,
+                    "Accept-Ranges": "bytes",
+                  });
+                  res.end();
+                  return;
+                }
+                let start;
+                let end;
+                if (match[1] === "") {
+                  const suffixLen = Number.parseInt(match[2], 10);
+                  if (!Number.isFinite(suffixLen) || suffixLen <= 0) {
+                    res.writeHead(416, {
+                      "Content-Range": `bytes */${total}`,
+                      "Accept-Ranges": "bytes",
+                    });
+                    res.end();
+                    return;
+                  }
+                  start = Math.max(0, total - suffixLen);
+                  end = total - 1;
+                } else {
+                  start = Number.parseInt(match[1], 10);
+                  end = match[2] === "" ? total - 1 : Math.min(total - 1, Number.parseInt(match[2], 10));
+                }
+                if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || start > end) {
+                  res.writeHead(416, {
+                    "Content-Range": `bytes */${total}`,
+                    "Accept-Ranges": "bytes",
+                  });
+                  res.end();
+                  return;
+                }
+                const chunk = buf.subarray(start, end + 1);
+                res.writeHead(206, {
+                  "Content-Type": "video/mp4",
+                  "Content-Range": `bytes ${start}-${end}/${total}`,
+                  "Accept-Ranges": "bytes",
+                  "Content-Length": String(chunk.length),
+                  "Cache-Control": "public, max-age=86400, immutable",
+                });
+                res.end(req.method === "HEAD" ? "" : chunk);
+                return;
+              }
+              res.writeHead(200, {
+                "Content-Type": "video/mp4",
+                "Accept-Ranges": "bytes",
+                "Content-Length": String(total),
+                "Cache-Control": "public, max-age=86400, immutable",
+              });
+              res.end(req.method === "HEAD" ? "" : buf);
+              return;
+            }
+            if (videoFileName.endsWith(".webp")) {
+              const buf = readFileSync(assetPath);
+              res.writeHead(200, {
+                "Content-Type": "image/webp",
+                "Content-Length": String(buf.length),
+                "Cache-Control": "public, max-age=86400, immutable",
+              });
+              res.end(req.method === "HEAD" ? "" : buf);
+              return;
+            }
+          }
+        }
+      } else if (pathname.startsWith("/assets/boutique/studio/")) {
+        const studioFileName = pathname.slice("/assets/boutique/studio/".length);
+        if (
+          !studioFileName.includes("/") &&
+          !studioFileName.includes("\\") &&
+          !studioFileName.includes("..") &&
+          STUDIO_ALLOWLIST.includes(studioFileName)
+        ) {
+          const assetPath = join(PROJECT_ROOT, "public", "assets", "boutique", "studio", studioFileName);
+          if (existsSync(assetPath)) {
+            res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400, immutable" });
+            res.end(req.method === "HEAD" ? "" : readFileSync(assetPath));
+            return;
+          }
+        }
+      } else {
+        const fileName = pathname.slice("/assets/boutique/".length);
+        if (
+          !fileName.includes("/") &&
+          !fileName.includes("\\") &&
+          !fileName.includes("..") &&
+          BOUTIQUE_RAIL_ASSETS.allowlist.includes(fileName)
+        ) {
+          const assetPath = join(PROJECT_ROOT, "public", "assets", "boutique", fileName);
+          if (existsSync(assetPath)) {
+            res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400, immutable" });
+            res.end(req.method === "HEAD" ? "" : readFileSync(assetPath));
+            return;
+          }
         }
       }
     }
@@ -1662,6 +1816,8 @@ export function createRequestHandler({
             ? rawProduct.media
             : [];
       const copyOverrides = await loadStorefrontCopy();
+      const boutiqueConfig = await loadBoutiqueConfig();
+      const video360Map = buildVideo360Map(catalogRepository.listAll(), boutiqueConfig);
       const matchingHijabs =
         detail.categorySlug === "abayas"
           ? catalogRepository.query({ category: "hijabs" }).items.slice(0, 4)
@@ -1676,6 +1832,7 @@ export function createRequestHandler({
         wilayas: VERIFIED_ALGERIA_WILAYAS,
         matchingHijabs,
         copyOverrides,
+        video360Map,
       });
       const isAnonPdp = !customer && !cookies.afaf_guest_cart && !cookies.afaf_guest_wishlist && !cookies.afaf_staff_session;
       res.writeHead(
@@ -1758,6 +1915,8 @@ export function createRequestHandler({
             locale: loc,
             railItems,
             roomImage: boutiqueConfig?.roomImage || undefined,
+            lightingPreset: boutiqueConfig?.lightingPreset || "warm",
+            showBag: boutiqueConfig?.showBag !== false,
             csrfToken: pageCsrf,
             cartCount,
             wilayas: VERIFIED_ALGERIA_WILAYAS,
@@ -1809,6 +1968,8 @@ export function createRequestHandler({
           const prod = catalogRepository.products.get(item.id);
           return { ...item, modelName: prod?.modelName || "", variants: prod?.variants || [] };
         });
+        const boutiqueConfig = await loadBoutiqueConfig();
+        const video360Map = buildVideo360Map(catalogRepository.listAll(), boutiqueConfig);
         bodyHtml = renderCatalogPage({
           locale: loc,
           categorySlug: section,
@@ -1816,11 +1977,14 @@ export function createRequestHandler({
           allCategoryProducts: enrichedAll,
           activeModel,
           filters,
+          video360Map,
         });
       } else if (section === "search") {
         const q = url.searchParams.get("q") || "";
         const result = catalogRepository.query({ query: q });
-        bodyHtml = renderSearchPage({ locale: loc, query: q, results: result.items });
+        const boutiqueConfig = await loadBoutiqueConfig();
+        const video360Map = buildVideo360Map(catalogRepository.listAll(), boutiqueConfig);
+        bodyHtml = renderSearchPage({ locale: loc, query: q, results: result.items, video360Map });
       } else if (section === "track" || section === "tracking") {
         const queryRef = url.searchParams.get("ref") || "";
         bodyHtml = renderOrderTrackingPage({ locale: loc, trackingData: null, queryRef });
@@ -1834,12 +1998,16 @@ export function createRequestHandler({
         const featured = catalogRepository.query({}).items.slice(0, 8);
         const boutiqueConfig = await loadBoutiqueConfig();
         const railItems = resolveBoutiqueRailItems(catalogRepository.listAll(), loc, boutiqueConfig);
+        const video360Map = buildVideo360Map(catalogRepository.listAll(), boutiqueConfig);
         bodyHtml = renderHomepage({
           locale: loc,
           products: featured,
           copyOverrides,
           railItems,
           roomImage: boutiqueConfig?.roomImage || undefined,
+          lightingPreset: boutiqueConfig?.lightingPreset || "warm",
+          showBag: boutiqueConfig?.showBag !== false,
+          video360Map,
         });
       } else {
         bodyHtml = `

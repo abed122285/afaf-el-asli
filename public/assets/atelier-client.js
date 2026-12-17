@@ -3232,140 +3232,1126 @@
     }
   }
 
-  function initAdminBoutiqueManager() {
-    var form = document.querySelector("[data-boutique-config-form]");
+  function initAdminBoutiqueStudio() {
+    var form = document.querySelector("[data-admin-boutique-form]");
     if (!form) return;
 
     var locale = getLocale(form);
     var itemsContainer = form.querySelector("[data-boutique-items-list]") || form;
-    var feedback = form.querySelector("[data-boutique-feedback], [data-boutique-config-feedback]") || ensureAdminFeedback(form);
-    var saveBtn = form.querySelector('[data-boutique-save-btn], [data-boutique-config-save], [type="submit"]');
+    var statusEl = form.querySelector("[data-boutique-status]") || ensureAdminFeedback(form);
+    var saveBtn = form.querySelector('[data-boutique-save], [type="submit"]');
 
-    function wireFileToUrlAndPreview(fileInput, urlInput, previewImg) {
-      if (!fileInput) return;
-      fileInput.addEventListener("change", function () {
-        var file = fileInput.files && fileInput.files[0];
-        if (!file) return;
+    var livePreview = form.querySelector("[data-boutique-live-preview]");
+    var liveRoomImg = livePreview ? livePreview.querySelector("[data-live-room-img]") : null;
+    var liveRailTrack = livePreview ? livePreview.querySelector("[data-live-rail-track]") : null;
+    var liveBag = livePreview ? livePreview.querySelector("[data-live-bag]") : null;
+    var liveCountBadge = form.querySelector("[data-live-enabled-count]");
+
+    var roomUrlInput = form.querySelector("[data-boutique-room-url]");
+    var roomFileInput = form.querySelector("[data-boutique-room-file]");
+    var roomPreviewImg = form.querySelector("[data-boutique-room-preview]");
+    var roomResetBtn = form.querySelector("[data-boutique-room-reset]");
+    var lightingInput = form.querySelector("[data-boutique-lighting]");
+    var showBagCb = form.querySelector("[data-boutique-show-bag]");
+
+    var STUDIO_PACKS = {
+      black: {
+        hangerImage: "/assets/boutique/studio/black-hanger.webp",
+        angles: [
+          "/assets/boutique/studio/black-front.webp",
+          "/assets/boutique/studio/black-right.webp",
+          "/assets/boutique/studio/black-back.webp",
+          "/assets/boutique/studio/black-left.webp",
+        ],
+        video360Url: "/assets/boutique/videos/black-abaya-360.mp4",
+      },
+      navy: {
+        hangerImage: "/assets/boutique/studio/navy-hanger.webp",
+        angles: [
+          "/assets/boutique/studio/navy-front.webp",
+          "/assets/boutique/studio/navy-right.webp",
+          "/assets/boutique/studio/navy-back.webp",
+          "/assets/boutique/studio/navy-left.webp",
+        ],
+      },
+    };
+
+    var VIDEO360_PRESETS = {
+      black: "/assets/boutique/videos/black-abaya-360.mp4",
+    };
+
+    function formatOffsetLabel(val) {
+      var n = parseInt(val, 10);
+      if (!isFinite(n)) n = 0;
+      if (n > 40) n = 40;
+      if (n < -40) n = -40;
+      return (n > 0 ? "+" : "") + String(n) + "px";
+    }
+
+    function setRowStatus(row, type, text) {
+      var box = row ? row.querySelector("[data-b-row-status]") : null;
+      if (!box) return;
+      if (!text) {
+        box.textContent = "";
+        box.setAttribute("hidden", "");
+        box.className = "aw-boutique-row-status";
+        return;
+      }
+      box.textContent = text;
+      box.className = "aw-boutique-row-status aw-boutique-row-status--" + (type || "info");
+      box.removeAttribute("hidden");
+    }
+
+    function encodeCanvasWithAlpha(canvas, preferWebp) {
+      if (preferWebp !== false) {
+        try {
+          var webp = canvas.toDataURL("image/webp", 0.88);
+          if (webp && webp.indexOf("data:image/webp") === 0) return webp;
+        } catch (_e) {}
+      }
+      return canvas.toDataURL("image/png");
+    }
+
+    function readAndDownscaleImageFile(file, maxDim, preserveAlpha) {
+      var limit = maxDim || 1200;
+      return new Promise(function (resolve, reject) {
         var reader = new FileReader();
+        reader.onerror = function () {
+          reject(new Error("FILE_READ_FAILED"));
+        };
         reader.onload = function () {
-          var dataUrl = typeof reader.result === "string" ? reader.result : "";
-          if (!dataUrl) return;
-          if (urlInput) {
-            urlInput.value = dataUrl;
-            urlInput.dispatchEvent(new Event("input", { bubbles: true }));
+          var rawDataUrl = typeof reader.result === "string" ? reader.result : "";
+          if (!rawDataUrl) {
+            reject(new Error("EMPTY_FILE"));
+            return;
           }
-          if (previewImg) {
-            previewImg.setAttribute("src", dataUrl);
-            previewImg.removeAttribute("hidden");
-          }
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var w = img.naturalWidth || img.width || 1;
+              var h = img.naturalHeight || img.height || 1;
+              var needsScale = w > limit || h > limit;
+              if (!needsScale && file.size <= 350 * 1024) {
+                resolve(rawDataUrl);
+                return;
+              }
+              if (needsScale) {
+                if (w >= h) {
+                  h = Math.max(1, Math.round((h * limit) / w));
+                  w = limit;
+                } else {
+                  w = Math.max(1, Math.round((w * limit) / h));
+                  h = limit;
+                }
+              }
+              var canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              var ctx = canvas.getContext("2d");
+              if (!ctx) {
+                resolve(rawDataUrl);
+                return;
+              }
+              if (!preserveAlpha) {
+                ctx.fillStyle = "#FFFCF8";
+                ctx.fillRect(0, 0, w, h);
+              }
+              ctx.drawImage(img, 0, 0, w, h);
+              if (preserveAlpha) {
+                resolve(encodeCanvasWithAlpha(canvas, true));
+              } else {
+                var out = "";
+                try {
+                  out = canvas.toDataURL("image/webp", 0.84);
+                } catch (_e) {}
+                if (!out || out.indexOf("data:image/webp") !== 0) {
+                  out = canvas.toDataURL("image/jpeg", 0.84);
+                }
+                resolve(out);
+              }
+            } catch (err) {
+              reject(err);
+            }
+          };
+          img.onerror = function () {
+            reject(new Error("IMAGE_DECODE_FAILED"));
+          };
+          img.src = rawDataUrl;
         };
         reader.readAsDataURL(file);
       });
     }
 
-    function wireUrlToPreview(urlInput, previewImg) {
-      if (!urlInput || !previewImg) return;
-      urlInput.addEventListener("input", function () {
-        var val = String(urlInput.value || "").trim();
-        if (val) {
-          previewImg.setAttribute("src", val);
-          previewImg.removeAttribute("hidden");
+    function removeWhiteBackgroundFromImage(imageSrc) {
+      return new Promise(function (resolve, reject) {
+        if (!imageSrc) {
+          reject(new Error("NO_IMAGE"));
+          return;
         }
+        var img = new Image();
+        if (imageSrc.indexOf("data:") !== 0) {
+          img.crossOrigin = "anonymous";
+        }
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width || 1;
+            var h = img.naturalHeight || img.height || 1;
+            var maxDim = 1100;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.max(1, Math.round((h * maxDim) / w));
+                w = maxDim;
+              } else {
+                w = Math.max(1, Math.round((w * maxDim) / h));
+                h = maxDim;
+              }
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext("2d", { willReadFrequently: true });
+            if (!ctx) {
+              reject(new Error("CANVAS_UNAVAILABLE"));
+              return;
+            }
+            ctx.drawImage(img, 0, 0, w, h);
+
+            var imgData;
+            try {
+              imgData = ctx.getImageData(0, 0, w, h);
+            } catch (secErr) {
+              var corsErr = new Error("CORS_TAINTED");
+              corsErr.code = "CORS_TAINTED";
+              reject(corsErr);
+              return;
+            }
+
+            var data = imgData.data;
+            var total = w * h;
+            var visited = new Uint8Array(total);
+            var cleared = new Uint8Array(total);
+            var queue = new Int32Array(total);
+            var head = 0;
+            var tail = 0;
+
+            function isNearWhiteBg(idx4) {
+              var a = data[idx4 + 3];
+              if (a <= 12) return true;
+              var r = data[idx4];
+              var g = data[idx4 + 1];
+              var b = data[idx4 + 2];
+              var maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+              var minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+              return minC >= 220 && (maxC - minC) <= 32;
+            }
+
+            function trySeed(pIdx) {
+              if (visited[pIdx]) return;
+              if (isNearWhiteBg(pIdx * 4)) {
+                visited[pIdx] = 1;
+                queue[tail++] = pIdx;
+              }
+            }
+
+            for (var x = 0; x < w; x += 1) {
+              trySeed(x);
+              trySeed((h - 1) * w + x);
+            }
+            for (var y = 0; y < h; y += 1) {
+              trySeed(y * w);
+              trySeed(y * w + (w - 1));
+            }
+
+            while (head < tail) {
+              var cur = queue[head++];
+              cleared[cur] = 1;
+              data[cur * 4 + 3] = 0;
+
+              var cx = cur % w;
+              var cy = (cur - cx) / w;
+
+              if (cx > 0) {
+                var left = cur - 1;
+                if (!visited[left] && isNearWhiteBg(left * 4)) {
+                  visited[left] = 1;
+                  queue[tail++] = left;
+                }
+              }
+              if (cx < w - 1) {
+                var right = cur + 1;
+                if (!visited[right] && isNearWhiteBg(right * 4)) {
+                  visited[right] = 1;
+                  queue[tail++] = right;
+                }
+              }
+              if (cy > 0) {
+                var up = cur - w;
+                if (!visited[up] && isNearWhiteBg(up * 4)) {
+                  visited[up] = 1;
+                  queue[tail++] = up;
+                }
+              }
+              if (cy < h - 1) {
+                var down = cur + w;
+                if (!visited[down] && isNearWhiteBg(down * 4)) {
+                  visited[down] = 1;
+                  queue[tail++] = down;
+                }
+              }
+            }
+
+            // Soft 1px halo feathering around cleared white border pixels
+            for (var py = 1; py < h - 1; py += 1) {
+              for (var px = 1; px < w - 1; px += 1) {
+                var p = py * w + px;
+                if (cleared[p]) continue;
+                if (cleared[p - 1] || cleared[p + 1] || cleared[p - w] || cleared[p + w]) {
+                  var i4 = p * 4;
+                  var pr = data[i4];
+                  var pg = data[i4 + 1];
+                  var pb = data[i4 + 2];
+                  var pa = data[i4 + 3];
+                  var pMax = pr > pg ? (pr > pb ? pr : pb) : (pg > pb ? pg : pb);
+                  var pMin = pr < pg ? (pr < pb ? pr : pb) : (pg < pb ? pg : pb);
+                  if (pMin >= 190 && (pMax - pMin) <= 38) {
+                    var factor = Math.max(0, Math.min(1, (240 - pMin) / 55));
+                    data[i4 + 3] = Math.round(pa * factor);
+                  }
+                }
+              }
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+            resolve(encodeCanvasWithAlpha(canvas, true));
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.onerror = function () {
+          var err = new Error("IMAGE_LOAD_FAILED");
+          err.code = "CORS_TAINTED";
+          reject(err);
+        };
+        img.src = imageSrc;
       });
     }
 
-    // Room background controls
-    var roomUrlInput = form.querySelector('[data-boutique-room-url], [data-boutique-room-image], input[name="roomImage"]');
-    var roomFileInput = form.querySelector("[data-boutique-room-file]");
-    var roomPreviewImg = form.querySelector("[data-boutique-room-preview]");
-    var roomResetBtn = form.querySelector("[data-boutique-room-reset]");
-    wireFileToUrlAndPreview(roomFileInput, roomUrlInput, roomPreviewImg);
-    wireUrlToPreview(roomUrlInput, roomPreviewImg);
+    function readRowData(row, fallbackOrder) {
+      var enabledCb = row.querySelector("[data-b-enabled]");
+      var orderInput = row.querySelector("[data-b-order]");
+      var catSelect = row.querySelector("[data-b-cat]");
+      var hangerInput = row.querySelector("[data-b-hanger-url]");
+      var offsetInput = row.querySelector("[data-b-offset-y]");
+      var modelInput = row.querySelector("[data-b-model-url]");
+      var video360Input = row.querySelector("[data-b-video360-url]");
+
+      var angles = [];
+      var hasAnyAngle = false;
+      for (var a = 0; a < 4; a += 1) {
+        var angleEl = row.querySelector('[data-b-angle="' + a + '"]');
+        var val = angleEl ? String(angleEl.value || "").trim() : "";
+        angles.push(val);
+        if (val) hasAnyAngle = true;
+      }
+
+      var rawOrder = orderInput ? parseInt(orderInput.value, 10) : fallbackOrder;
+      if (!isFinite(rawOrder)) rawOrder = fallbackOrder;
+      var rawOffset = offsetInput ? parseInt(offsetInput.value, 10) : 0;
+      if (!isFinite(rawOffset)) rawOffset = 0;
+      if (rawOffset > 40) rawOffset = 40;
+      if (rawOffset < -40) rawOffset = -40;
+
+      return {
+        productId: row.getAttribute("data-product-id") || "",
+        slug: row.getAttribute("data-product-slug") || "",
+        name: row.getAttribute("data-product-name") || row.getAttribute("data-product-slug") || "",
+        enabled: enabledCb ? Boolean(enabledCb.checked) : false,
+        order: rawOrder,
+        cat: catSelect ? String(catSelect.value || "classic") : "classic",
+        hangerImage: hangerInput ? String(hangerInput.value || "").trim() : "",
+        modelImage: modelInput ? String(modelInput.value || "").trim() : "",
+        video360Url: video360Input ? String(video360Input.value || "").trim() : "",
+        angles: hasAnyAngle ? angles : [],
+        hangerOffsetY: rawOffset,
+      };
+    }
+
+    function updateAnglesCountBadge(row) {
+      var badge = row.querySelector("[data-b-angles-count]");
+      if (!badge) return;
+      var count = 0;
+      for (var a = 0; a < 4; a += 1) {
+        var el = row.querySelector('[data-b-angle="' + a + '"]');
+        if (el && String(el.value || "").trim()) count += 1;
+      }
+      badge.textContent = String(count) + "/4";
+    }
+
+    function getLightingValue() {
+      if (!lightingInput) return "warm";
+      var val = String(lightingInput.value || "warm").trim().toLowerCase();
+      return val === "bright" || val === "evening" ? val : "warm";
+    }
+
+    function renderLivePreview() {
+      if (!livePreview) return;
+
+      var lighting = getLightingValue();
+      livePreview.setAttribute("data-lighting", lighting);
+
+      if (liveRoomImg && roomUrlInput) {
+        var roomVal = String(roomUrlInput.value || "").trim();
+        if (roomVal) liveRoomImg.setAttribute("src", roomVal);
+      }
+
+      if (liveBag && showBagCb) {
+        if (showBagCb.checked) {
+          liveBag.removeAttribute("hidden");
+        } else {
+          liveBag.setAttribute("hidden", "");
+        }
+      }
+
+      var rows = itemsContainer.querySelectorAll("[data-boutique-item-row]");
+      var activeItems = [];
+      for (var i = 0; i < rows.length; i += 1) {
+        var item = readRowData(rows[i], i + 1);
+        if (item.enabled) activeItems.push(item);
+      }
+      activeItems.sort(function (a, b) {
+        return a.order - b.order;
+      });
+
+      if (liveCountBadge) {
+        liveCountBadge.textContent =
+          String(activeItems.length) + " " + msg(locale, "قطع على الرف", "pièce(s)");
+      }
+
+      if (!liveRailTrack) return;
+      while (liveRailTrack.firstChild) {
+        liveRailTrack.removeChild(liveRailTrack.firstChild);
+      }
+
+      if (activeItems.length === 0) {
+        var emptyEl = document.createElement("div");
+        emptyEl.className = "aw-live-empty";
+        emptyEl.textContent = msg(
+          locale,
+          "لا توجد قطع مفعّلة على الرف حالياً",
+          "Aucune pièce activée sur le portant"
+        );
+        liveRailTrack.appendChild(emptyEl);
+        return;
+      }
+
+      for (var k = 0; k < activeItems.length; k += 1) {
+        var entry = activeItems[k];
+        var angleCount = 0;
+        for (var ai = 0; ai < entry.angles.length; ai += 1) {
+          if (entry.angles[ai]) angleCount += 1;
+        }
+
+        var card = document.createElement("div");
+        card.className = "aw-live-hanger-item";
+        card.setAttribute("title", entry.name);
+        card.setAttribute("data-live-offset-y", String(entry.hangerOffsetY));
+        var visualShift = Math.round(entry.hangerOffsetY * 0.55);
+        card.style.transform = "translateY(" + String(visualShift) + "px)";
+
+        var hook = document.createElement("span");
+        hook.className = "aw-live-hook";
+        hook.setAttribute("aria-hidden", "true");
+        card.appendChild(hook);
+
+        var mediaWrap = document.createElement("div");
+        mediaWrap.className = "aw-live-hanger-media";
+
+        var imgEl = document.createElement("img");
+        imgEl.setAttribute("src", entry.hangerImage || entry.modelImage || "");
+        imgEl.setAttribute("alt", entry.name);
+        mediaWrap.appendChild(imgEl);
+
+        if (entry.video360Url || angleCount >= 2) {
+          var badgesWrap = document.createElement("div");
+          badgesWrap.className = "aw-live-hanger-badges";
+          var b360 = document.createElement("span");
+          b360.className = "aw-live-badge aw-live-badge--360";
+          b360.textContent = "360°";
+          badgesWrap.appendChild(b360);
+          mediaWrap.appendChild(badgesWrap);
+        }
+
+        card.appendChild(mediaWrap);
+
+        var cap = document.createElement("span");
+        cap.className = "aw-live-hanger-caption";
+        cap.textContent = entry.name;
+        card.appendChild(cap);
+
+        liveRailTrack.appendChild(card);
+      }
+    }
+
+    function wireImageFile(fileInput, urlInput, thumbImg, preserveAlpha, maxDim, onDone) {
+      if (!fileInput) return;
+      fileInput.addEventListener("change", function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        readAndDownscaleImageFile(file, maxDim || 1200, Boolean(preserveAlpha))
+          .then(function (dataUrl) {
+            if (urlInput) {
+              urlInput.value = dataUrl;
+            }
+            if (thumbImg) {
+              thumbImg.setAttribute("src", dataUrl);
+              thumbImg.removeAttribute("hidden");
+            }
+            if (typeof onDone === "function") onDone(dataUrl);
+            renderLivePreview();
+          })
+          .catch(function () {
+            setFeedback(
+              statusEl,
+              "error",
+              msg(locale, "تعذر قراءة الصورة المختارة.", "Impossible de lire l'image sélectionnée.")
+            );
+          });
+      });
+    }
+
+    // Room & Atmosphere listeners
+    if (roomUrlInput) {
+      roomUrlInput.addEventListener("input", function () {
+        var val = String(roomUrlInput.value || "").trim();
+        if (roomPreviewImg && val) {
+          roomPreviewImg.setAttribute("src", val);
+          roomPreviewImg.removeAttribute("hidden");
+        }
+        renderLivePreview();
+      });
+    }
+    wireImageFile(roomFileInput, roomUrlInput, roomPreviewImg, false, 1600);
     if (roomResetBtn && roomUrlInput) {
       roomResetBtn.addEventListener("click", function () {
         var defRoom = roomResetBtn.getAttribute("data-default-room") || "/assets/boutique/room.webp";
         roomUrlInput.value = defRoom;
         if (roomPreviewImg) roomPreviewImg.setAttribute("src", defRoom);
+        renderLivePreview();
       });
     }
+    if (lightingInput) {
+      lightingInput.addEventListener("change", renderLivePreview);
+    }
+    if (showBagCb) {
+      showBagCb.addEventListener("change", renderLivePreview);
+    }
 
-    // Per-product row file & URL previews
+    // Per-product row listeners
     var itemRows = itemsContainer.querySelectorAll("[data-boutique-item-row]");
     for (var ri = 0; ri < itemRows.length; ri += 1) {
-      var r = itemRows[ri];
-      wireFileToUrlAndPreview(
-        r.querySelector("[data-boutique-model-file]"),
-        r.querySelector("[data-boutique-model-url], [data-boutique-model-image]"),
-        r.querySelector("[data-boutique-model-preview]")
-      );
-      wireUrlToPreview(
-        r.querySelector("[data-boutique-model-url], [data-boutique-model-image]"),
-        r.querySelector("[data-boutique-model-preview]")
-      );
-      wireFileToUrlAndPreview(
-        r.querySelector("[data-boutique-hanger-file]"),
-        r.querySelector("[data-boutique-hanger-url], [data-boutique-hanger-image]"),
-        r.querySelector("[data-boutique-hanger-preview]")
-      );
-      wireUrlToPreview(
-        r.querySelector("[data-boutique-hanger-url], [data-boutique-hanger-image]"),
-        r.querySelector("[data-boutique-hanger-preview]")
-      );
+      (function (row) {
+        var enabledCb = row.querySelector("[data-b-enabled]");
+        var orderInput = row.querySelector("[data-b-order]");
+        var catSelect = row.querySelector("[data-b-cat]");
+
+        var hangerUrl = row.querySelector("[data-b-hanger-url]");
+        var hangerFile = row.querySelector("[data-b-hanger-file]");
+        var hangerThumb = row.querySelector("[data-b-hanger-thumb]");
+        var removeBgBtn = row.querySelector("[data-b-remove-bg]");
+
+        var offsetSlider = row.querySelector("[data-b-offset-y]");
+        var offsetBadge = row.querySelector("[data-b-offset-val]");
+
+        var modelUrl = row.querySelector("[data-b-model-url]");
+        var modelFile = row.querySelector("[data-b-model-file]");
+        var modelThumb = row.querySelector("[data-b-model-thumb]");
+
+        var video360Url = row.querySelector("[data-b-video360-url]");
+        var applyVideo360Btns = row.querySelectorAll("[data-b-apply-video360]");
+
+        if (enabledCb) enabledCb.addEventListener("change", renderLivePreview);
+        if (orderInput) {
+          orderInput.addEventListener("input", renderLivePreview);
+          orderInput.addEventListener("change", renderLivePreview);
+        }
+        if (catSelect) catSelect.addEventListener("change", renderLivePreview);
+
+        if (hangerUrl) {
+          hangerUrl.addEventListener("input", function () {
+            var val = String(hangerUrl.value || "").trim();
+            if (hangerThumb && val) {
+              hangerThumb.setAttribute("src", val);
+              hangerThumb.removeAttribute("hidden");
+            }
+            renderLivePreview();
+          });
+        }
+        wireImageFile(hangerFile, hangerUrl, hangerThumb, true, 1200, function () {
+          setRowStatus(
+            row,
+            "info",
+            msg(
+              locale,
+              "تم تحميل صورة العلاقة. يمكنك الضغط على «إزالة الخلفية البيضاء تلقائياً» لتفريغها.",
+              "Image cintre chargée. Cliquez sur « Supprimer le fond blanc » si nécessaire."
+            )
+          );
+        });
+
+        if (removeBgBtn) {
+          removeBgBtn.addEventListener("click", function () {
+            var currentSrc =
+              (hangerUrl && String(hangerUrl.value || "").trim()) ||
+              (hangerThumb && hangerThumb.getAttribute("src")) ||
+              "";
+            if (!currentSrc) {
+              setRowStatus(
+                row,
+                "error",
+                msg(locale, "اختاري صورة علاقة أولاً.", "Sélectionnez d'abord une image cintre.")
+              );
+              return;
+            }
+            removeBgBtn.disabled = true;
+            setRowStatus(
+              row,
+              "info",
+              msg(locale, "جاري إزالة الخلفية البيضاء تلقائياً...", "Suppression automatique du fond blanc...")
+            );
+            removeWhiteBackgroundFromImage(currentSrc)
+              .then(function (transparentDataUrl) {
+                if (hangerUrl) hangerUrl.value = transparentDataUrl;
+                if (hangerThumb) {
+                  hangerThumb.setAttribute("src", transparentDataUrl);
+                  hangerThumb.removeAttribute("hidden");
+                }
+                setRowStatus(
+                  row,
+                  "success",
+                  msg(
+                    locale,
+                    "تمت إزالة الخلفية البيضاء بنجاح وتحديث المعاينة الحية!",
+                    "Fond blanc supprimé et aperçu mis à jour !"
+                  )
+                );
+                renderLivePreview();
+              })
+              .catch(function (err) {
+                if (err && (err.code === "CORS_TAINTED" || err.message === "CORS_TAINTED")) {
+                  setRowStatus(
+                    row,
+                    "error",
+                    msg(
+                      locale,
+                      "تعذر إزالة الخلفية تلقائياً لأن الصورة من رابط خارجي محمي (CORS). ارفعي الصورة من جهازك أولاً ثم اضغطي إزالة الخلفية.",
+                      "Suppression impossible sur une image externe protégée (CORS). Téléversez l'image depuis votre appareil puis réessayez."
+                    )
+                  );
+                } else {
+                  setRowStatus(
+                    row,
+                    "error",
+                    msg(
+                      locale,
+                      "تعذر معالجة الصورة. تأكدي من صلاحية الرابط أو ارفعي ملفاً محلياً.",
+                      "Impossible de traiter cette image. Vérifiez le lien ou téléversez un fichier local."
+                    )
+                  );
+                }
+              })
+              .finally(function () {
+                removeBgBtn.disabled = false;
+              });
+          });
+        }
+
+        if (offsetSlider) {
+          var syncOffset = function () {
+            if (offsetBadge) offsetBadge.textContent = formatOffsetLabel(offsetSlider.value);
+            renderLivePreview();
+          };
+          offsetSlider.addEventListener("input", syncOffset);
+          offsetSlider.addEventListener("change", syncOffset);
+        }
+
+        if (modelUrl) {
+          modelUrl.addEventListener("input", function () {
+            var val = String(modelUrl.value || "").trim();
+            if (modelThumb && val) {
+              modelThumb.setAttribute("src", val);
+              modelThumb.removeAttribute("hidden");
+            }
+          });
+        }
+        wireImageFile(modelFile, modelUrl, modelThumb, false, 1200);
+
+        if (video360Url) {
+          video360Url.addEventListener("input", renderLivePreview);
+          video360Url.addEventListener("change", renderLivePreview);
+        }
+        for (var vb = 0; vb < applyVideo360Btns.length; vb += 1) {
+          applyVideo360Btns[vb].addEventListener("click", function () {
+            var presetKey = this.getAttribute("data-b-apply-video360");
+            var presetUrl = VIDEO360_PRESETS[presetKey];
+            if (!presetUrl) return;
+            if (video360Url) video360Url.value = presetUrl;
+            setRowStatus(
+              row,
+              "success",
+              msg(
+                locale,
+                "تم تطبيق فيديو 360° — العباية السوداء وتفعيل شارة 360° في المعاينة الحية.",
+                "Vidéo 360° (Abaya Noire) appliquée et badge 360° activé dans l'aperçu."
+              )
+            );
+            renderLivePreview();
+          });
+        }
+
+        // 4-angle studio slots
+        for (var aIdx = 0; aIdx < 4; aIdx += 1) {
+          (function (slotIndex) {
+            var angleUrl = row.querySelector('[data-b-angle="' + slotIndex + '"]');
+            var angleFile = row.querySelector('[data-b-angle-file="' + slotIndex + '"]');
+            var angleThumb = row.querySelector('[data-b-angle-thumb="' + slotIndex + '"]');
+
+            if (angleUrl) {
+              angleUrl.addEventListener("input", function () {
+                var val = String(angleUrl.value || "").trim();
+                if (angleThumb) {
+                  if (val) {
+                    angleThumb.setAttribute("src", val);
+                    angleThumb.removeAttribute("hidden");
+                  } else {
+                    angleThumb.setAttribute("hidden", "");
+                  }
+                }
+                updateAnglesCountBadge(row);
+                renderLivePreview();
+              });
+            }
+            wireImageFile(angleFile, angleUrl, angleThumb, false, 1200, function () {
+              updateAnglesCountBadge(row);
+            });
+          })(aIdx);
+        }
+
+        // 1-Click Built-in Studio Pack buttons
+        var packBtns = row.querySelectorAll("[data-b-apply-studio]");
+        for (var pb = 0; pb < packBtns.length; pb += 1) {
+          packBtns[pb].addEventListener("click", function () {
+            var packKey = this.getAttribute("data-b-apply-studio");
+            var pack = STUDIO_PACKS[packKey];
+            if (!pack) return;
+            if (hangerUrl) hangerUrl.value = pack.hangerImage;
+            if (hangerThumb) {
+              hangerThumb.setAttribute("src", pack.hangerImage);
+              hangerThumb.removeAttribute("hidden");
+            }
+            for (var s = 0; s < 4; s += 1) {
+              var aUrl = row.querySelector('[data-b-angle="' + s + '"]');
+              var aThumb = row.querySelector('[data-b-angle-thumb="' + s + '"]');
+              if (aUrl) aUrl.value = pack.angles[s];
+              if (aThumb) {
+                aThumb.setAttribute("src", pack.angles[s]);
+                aThumb.removeAttribute("hidden");
+              }
+            }
+            if (pack.video360Url && video360Url) {
+              video360Url.value = pack.video360Url;
+            }
+            var details = row.querySelector(".aw-boutique-angles-details");
+            if (details) details.open = true;
+            updateAnglesCountBadge(row);
+            setRowStatus(
+              row,
+              "success",
+              packKey === "black"
+                ? msg(locale, "تم تطبيق حزمة الاستوديو — أسود (العلاقة + 4 زوايا + فيديو 360°).", "Pack Studio Noir appliqué (cintre + 4 angles + vidéo 360°).")
+                : msg(locale, "تم تطبيق حزمة الاستوديو — كحلي (العلاقة + 4 زوايا 360°).", "Pack Studio Bleu Nuit appliqué (cintre + 4 angles 360°).")
+            );
+            renderLivePreview();
+          });
+        }
+      })(itemRows[ri]);
     }
+
+    // Hydrate initial Live Mini Rail Preview transforms & badges
+    renderLivePreview();
 
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var roomImage = roomUrlInput ? String(roomUrlInput.value || "").trim() : "";
+      var lightingPreset = getLightingValue();
+      var showBag = showBagCb ? Boolean(showBagCb.checked) : true;
       var rows = itemsContainer.querySelectorAll("[data-boutique-item-row]");
       var items = [];
       for (var i = 0; i < rows.length; i += 1) {
-        var row = rows[i];
-        var enabledCb = row.querySelector("[data-boutique-item-enabled], input[type='checkbox']");
-        var orderInput = row.querySelector("[data-boutique-item-order], [data-boutique-order-input]");
-        var catSelect = row.querySelector("[data-boutique-item-cat]");
-        var modelInput = row.querySelector("[data-boutique-model-url], [data-boutique-model-image]");
-        var hangerInput = row.querySelector("[data-boutique-hanger-url], [data-boutique-hanger-image]");
-
+        var rData = readRowData(rows[i], i + 1);
         items.push({
-          productId: row.getAttribute("data-product-id") || "",
-          slug: row.getAttribute("data-product-slug") || "",
-          enabled: enabledCb ? Boolean(enabledCb.checked) : false,
-          order: orderInput ? (parseInt(orderInput.value, 10) || i) : i,
-          cat: catSelect ? String(catSelect.value || "classic") : "classic",
-          modelImage: modelInput ? String(modelInput.value || "").trim() : "",
-          hangerImage: hangerInput ? String(hangerInput.value || "").trim() : "",
+          productId: rData.productId,
+          slug: rData.slug,
+          enabled: rData.enabled,
+          order: rData.order,
+          cat: rData.cat,
+          hangerImage: rData.hangerImage,
+          modelImage: rData.modelImage,
+          video360Url: rData.video360Url,
+          angles: rData.angles,
+          hangerOffsetY: rData.hangerOffsetY,
         });
       }
 
       if (saveBtn) saveBtn.disabled = true;
       setFeedback(
-        feedback,
+        statusEl,
         "info",
-        msg(locale, "جاري حفظ إعدادات البوتيك...", "Enregistrement de la configuration boutique...")
+        msg(locale, "جاري حفظ إعدادات استوديو البوتيك...", "Enregistrement du studio boutique...")
       );
 
       apiFetch("/api/admin/boutique-config", {
         method: "PUT",
-        body: { roomImage: roomImage, items: items },
+        body: {
+          roomImage: roomImage,
+          lightingPreset: lightingPreset,
+          showBag: showBag,
+          items: items,
+        },
       })
         .then(function (res) {
           if (!res.ok) {
             setFeedback(
-              feedback,
+              statusEl,
               "error",
               formatErrorMessage(res, locale, "تعذر حفظ إعدادات البوتيك.", "Impossible d'enregistrer la configuration boutique.")
             );
             return;
           }
           setFeedback(
-            feedback,
+            statusEl,
             "success",
-            msg(locale, "تم حفظ إعدادات البوتيك وتحديث غرفة العرض بنجاح!", "Configuration du showroom enregistrée et publiée !")
+            msg(locale, "تم حفظ إعدادات استوديو البوتيك وتحديث غرفة العرض بنجاح!", "Configuration du studio boutique enregistrée et publiée !")
           );
         })
         .finally(function () {
           if (saveBtn) saveBtn.disabled = false;
         });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     V12 Shared Manual Finger-Scrub 360° Video Scrubber (PDP + Catalog Modal)
+     ------------------------------------------------------------------------ */
+
+  function initVideo360Scrubber(stageEl) {
+    if (!stageEl) return null;
+    if (stageEl._v360Controller) return stageEl._v360Controller;
+
+    var viewport = stageEl.querySelector("[data-video360-viewport]") || stageEl;
+    var video = stageEl.querySelector("[data-video360-video]");
+    var degLabel = stageEl.querySelector("[data-video360-deg]");
+    var slider = stageEl.querySelector("[data-video360-slider]");
+    var hintEl = stageEl.querySelector("[data-video360-hint]");
+    var angleBtns = stageEl.querySelectorAll("[data-video360-angle]");
+
+    if (!video) return null;
+
+    // Strictly manual scrub: never autoplay
+    video.autoplay = false;
+    video.loop = false;
+    video.muted = true;
+    video.playsInline = true;
+    video.removeAttribute("autoplay");
+    video.pause();
+
+    var currentDeg = 0;
+    var pendingDeg = null;
+    var rafId = 0;
+    var isDragging = false;
+    var activePointerId = null;
+    var startX = 0;
+    var startDeg = 0;
+
+    function normalizeDeg(deg, wrap) {
+      var n = Number(deg);
+      if (!isFinite(n)) n = 0;
+      if (wrap) {
+        return ((n % 360) + 360) % 360;
+      }
+      if (n < 0) return 0;
+      if (n > 360) return 360;
+      return n;
+    }
+
+    function updateUi(deg) {
+      var rounded = Math.round(deg);
+      var displayDeg = rounded >= 360 ? 360 : rounded;
+      if (degLabel) degLabel.textContent = String(displayDeg) + "°";
+      if (slider && String(slider.value) !== String(displayDeg)) {
+        slider.value = String(displayDeg);
+      }
+      var wrapped = ((rounded % 360) + 360) % 360;
+      for (var i = 0; i < angleBtns.length; i += 1) {
+        var target = Number(angleBtns[i].getAttribute("data-video360-angle"));
+        var dist = Math.min(Math.abs(wrapped - target), 360 - Math.abs(wrapped - target));
+        angleBtns[i].classList.toggle("is-active", dist <= 22);
+      }
+    }
+
+    function seekToDeg(deg) {
+      if (!video) return;
+      if (!video.paused) video.pause();
+      var dur = video.duration;
+      if (!isFinite(dur) || dur <= 0 || video.readyState < 1) return;
+      var frac = Math.max(0, Math.min(1, deg / 360));
+      var maxTime = Math.max(0, dur - 0.015);
+      var targetTime = Math.min(maxTime, frac * dur);
+      try {
+        if (Math.abs((video.currentTime || 0) - targetTime) > 0.008) {
+          video.currentTime = targetTime;
+        }
+      } catch (_e) {}
+    }
+
+    function scheduleDeg(deg, wrap) {
+      currentDeg = normalizeDeg(deg, Boolean(wrap));
+      updateUi(currentDeg);
+      pendingDeg = currentDeg;
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(function () {
+        rafId = 0;
+        if (pendingDeg !== null) {
+          var nextDeg = pendingDeg;
+          pendingDeg = null;
+          seekToDeg(nextDeg);
+        }
+      });
+    }
+
+    function hideHint() {
+      if (hintEl) hintEl.classList.add("is-hidden");
+    }
+
+    video.addEventListener("loadedmetadata", function () {
+      video.pause();
+      seekToDeg(currentDeg);
+    });
+    video.addEventListener("loadeddata", function () {
+      video.pause();
+      seekToDeg(currentDeg);
+    });
+    video.addEventListener("play", function () {
+      video.pause();
+    });
+
+    viewport.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      isDragging = true;
+      activePointerId = ev.pointerId;
+      startX = ev.clientX;
+      startDeg = currentDeg;
+      viewport.classList.add("is-dragging");
+      hideHint();
+      if (viewport.setPointerCapture) {
+        try {
+          viewport.setPointerCapture(ev.pointerId);
+        } catch (_e) {}
+      }
+    });
+
+    viewport.addEventListener("pointermove", function (ev) {
+      if (!isDragging || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
+      var rect = viewport.getBoundingClientRect();
+      var width = Math.max(220, rect.width || 320);
+      var dx = ev.clientX - startX;
+      var deltaDeg = (dx / width) * 360;
+      scheduleDeg(startDeg + deltaDeg, true);
+    });
+
+    function endDrag(ev) {
+      if (!isDragging) return;
+      isDragging = false;
+      viewport.classList.remove("is-dragging");
+      if (activePointerId !== null && viewport.releasePointerCapture) {
+        try {
+          viewport.releasePointerCapture(activePointerId);
+        } catch (_e) {}
+      }
+      activePointerId = null;
+      if (ev && ev.type === "pointercancel") {
+        seekToDeg(currentDeg);
+      }
+    }
+
+    viewport.addEventListener("pointerup", endDrag);
+    viewport.addEventListener("pointercancel", endDrag);
+
+    if (slider) {
+      var onSlider = function () {
+        hideHint();
+        scheduleDeg(Number(slider.value), false);
+      };
+      slider.addEventListener("input", onSlider);
+      slider.addEventListener("change", onSlider);
+    }
+
+    for (var b = 0; b < angleBtns.length; b += 1) {
+      angleBtns[b].addEventListener("click", function () {
+        hideHint();
+        var angle = Number(this.getAttribute("data-video360-angle"));
+        scheduleDeg(angle, false);
+      });
+    }
+
+    var controller = {
+      setDegrees: function (deg) {
+        scheduleDeg(deg, false);
+      },
+      pause: function () {
+        if (video) video.pause();
+      },
+      reset: function () {
+        currentDeg = 0;
+        pendingDeg = null;
+        if (hintEl) hintEl.classList.remove("is-hidden");
+        updateUi(0);
+        seekToDeg(0);
+      },
+      setSource: function (src, poster) {
+        var cleanSrc = String(src || "").trim();
+        var cleanPoster = String(poster || "").trim();
+        stageEl.setAttribute("data-video360-src", cleanSrc);
+        stageEl.setAttribute("data-video360-poster", cleanPoster);
+        video.pause();
+        currentDeg = 0;
+        pendingDeg = null;
+        if (hintEl) hintEl.classList.remove("is-hidden");
+        updateUi(0);
+        if (cleanPoster) {
+          video.setAttribute("poster", cleanPoster);
+        } else {
+          video.removeAttribute("poster");
+        }
+        if (cleanSrc) {
+          if (video.getAttribute("src") !== cleanSrc) {
+            video.setAttribute("src", cleanSrc);
+            video.load();
+          } else {
+            seekToDeg(0);
+          }
+        } else {
+          video.removeAttribute("src");
+          video.load();
+        }
+      },
+    };
+
+    stageEl._v360Controller = controller;
+    updateUi(0);
+    return controller;
+  }
+
+  function initPdpVideo360() {
+    var switchers = document.querySelectorAll("[data-pdp-media-switcher]");
+    for (var i = 0; i < switchers.length; i += 1) {
+      (function (switcher) {
+        var col = switcher.closest(".product-gallery-col") || switcher.parentElement;
+        if (!col) return;
+        var tabs = switcher.querySelectorAll("[data-pdp-media-tab]");
+        var photosPanel = col.querySelector('[data-pdp-media-panel="photos"]');
+        var panel360 = col.querySelector('[data-pdp-media-panel="360"]');
+        var stageEl = panel360 ? panel360.querySelector("[data-video360-stage]") : null;
+        var controller = stageEl ? initVideo360Scrubber(stageEl) : null;
+
+        for (var t = 0; t < tabs.length; t += 1) {
+          tabs[t].addEventListener("click", function () {
+            var mode = this.getAttribute("data-pdp-media-tab");
+            for (var j = 0; j < tabs.length; j += 1) {
+              var isSel = tabs[j] === this;
+              tabs[j].classList.toggle("is-active", isSel);
+              tabs[j].setAttribute("aria-selected", isSel ? "true" : "false");
+              tabs[j].setAttribute("aria-pressed", isSel ? "true" : "false");
+            }
+            if (mode === "360") {
+              if (photosPanel) photosPanel.setAttribute("hidden", "");
+              if (panel360) panel360.removeAttribute("hidden");
+              if (stageEl && !controller) {
+                controller = initVideo360Scrubber(stageEl);
+              }
+              if (controller) {
+                controller.pause();
+              }
+            } else {
+              if (panel360) panel360.setAttribute("hidden", "");
+              if (photosPanel) photosPanel.removeAttribute("hidden");
+              if (controller) controller.pause();
+            }
+          });
+        }
+      })(switchers[i]);
+    }
+  }
+
+  function initQuick360Modal() {
+    var modal = document.querySelector("[data-quick-360-modal]");
+    if (!modal) return;
+    var stageEl = modal.querySelector("[data-video360-stage]");
+    var titleEl = modal.querySelector("[data-quick-360-title]");
+    var ctaEl = modal.querySelector("[data-quick-360-cta]");
+    var closeEls = modal.querySelectorAll("[data-quick-360-close]");
+    var controller = initVideo360Scrubber(stageEl);
+    var lastTrigger = null;
+
+    function openModal(btn) {
+      var videoUrl = btn.getAttribute("data-video-360-url") || "";
+      var posterUrl = btn.getAttribute("data-video-360-poster") || "";
+      var productTitle = btn.getAttribute("data-product-title") || "";
+      var productUrl = btn.getAttribute("data-product-url") || "#";
+      if (!videoUrl) return;
+
+      lastTrigger = btn;
+      if (titleEl) titleEl.textContent = productTitle;
+      if (ctaEl) ctaEl.setAttribute("href", productUrl);
+      if (controller) controller.setSource(videoUrl, posterUrl);
+
+      modal.removeAttribute("hidden");
+      modal.classList.add("is-open");
+      document.body.classList.add("is-quick-360-open");
+
+      var closeBtn = modal.querySelector("button[data-quick-360-close]");
+      if (closeBtn && typeof closeBtn.focus === "function") {
+        closeBtn.focus();
+      }
+    }
+
+    function closeModal() {
+      if (modal.hasAttribute("hidden")) return;
+      if (controller) controller.pause();
+      modal.classList.remove("is-open");
+      modal.setAttribute("hidden", "");
+      document.body.classList.remove("is-quick-360-open");
+      if (lastTrigger && typeof lastTrigger.focus === "function") {
+        lastTrigger.focus();
+      }
+      lastTrigger = null;
+    }
+
+    document.addEventListener("click", function (ev) {
+      var trigger = ev.target && ev.target.closest ? ev.target.closest("[data-quick-360-btn]") : null;
+      if (!trigger) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openModal(trigger);
+    });
+
+    for (var c = 0; c < closeEls.length; c += 1) {
+      closeEls[c].addEventListener("click", closeModal);
+    }
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && !modal.hasAttribute("hidden")) {
+        closeModal();
+      }
     });
   }
 
@@ -3378,11 +4364,13 @@
     initCartAndWishlistPages();
     initStickyPdpBar();
     initViewer360();
+    initPdpVideo360();
+    initQuick360Modal();
     initCheckoutFlow();
     initAuthForms();
     initMediaDropzones();
     initAdminForms();
-    initAdminBoutiqueManager();
+    initAdminBoutiqueStudio();
     initAdminActionsAndFilters();
     initDrawers();
     initInteractiveMotion();
@@ -3395,6 +4383,7 @@
   }
 
   window.AtelierClient = {
+    initVideo360Scrubber: initVideo360Scrubber,
     getCsrfToken: getCsrfToken,
     apiFetch: apiFetch,
     compressImageToDataUrl: compressImageToDataUrl,

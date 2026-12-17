@@ -78,9 +78,10 @@ function renderAdminShell({ locale = "ar", activeNav = "dashboard", title = "Das
 }
 
 const BOUTIQUE_ALLOWED_CATS = new Set(["", "classic", "lace", "satin", "cape"]);
-const BOUTIQUE_CONFIG_MAX_BODY_BYTES = 5 * 1024 * 1024;
+const BOUTIQUE_LIGHTING_PRESETS = new Set(["warm", "bright", "evening"]);
+const BOUTIQUE_CONFIG_MAX_BODY_BYTES = 12 * 1024 * 1024;
 
-function sanitizeBoutiqueImageUrl(raw, maxDataUrlLen = 4 * 1024 * 1024) {
+function sanitizeBoutiqueImageUrl(raw, maxDataUrlLen = 4 * 1024 * 1024, { allowHttp = true } = {}) {
   if (raw === undefined || raw === null) return "";
   const val = String(raw).trim();
   if (!val) return "";
@@ -102,7 +103,23 @@ function sanitizeBoutiqueImageUrl(raw, maxDataUrlLen = 4 * 1024 * 1024) {
     err.statusCode = 400;
     throw err;
   }
-  if (/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
+  if (val.startsWith("https://") || (allowHttp && val.startsWith("http://"))) {
+    if (val.length <= 2048 && !/[\r\n\s]/.test(val)) {
+      try {
+        const parsed = new URL(val);
+        if (parsed.protocol === "https:" || (allowHttp && parsed.protocol === "http:")) {
+          return val;
+        }
+      } catch {
+        // fall through to error
+      }
+    }
+    const err = new Error("Invalid remote image URL");
+    err.code = "INVALID_IMAGE_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  if (/^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
     if (val.length > maxDataUrlLen) {
       const err = new Error("Image data URL exceeds maximum allowed size");
       err.code = "IMAGE_TOO_LARGE";
@@ -111,8 +128,65 @@ function sanitizeBoutiqueImageUrl(raw, maxDataUrlLen = 4 * 1024 * 1024) {
     }
     return val;
   }
-  const err = new Error("Image must be an /assets/... path, /api/media/... path, data:image/(webp|jpeg|png);base64,... URL, or empty string");
+  const err = new Error("Image must be an /assets/... path, /api/media/... path, https:// URL, data:image/(webp|jpeg|png);base64,... URL, or empty string");
   err.code = "INVALID_IMAGE_URL";
+  err.statusCode = 400;
+  throw err;
+}
+
+function sanitizeBoutiqueVideo360Url(raw) {
+  if (raw === undefined || raw === null) return "";
+  const val = String(raw).trim();
+  if (!val) return "";
+  if (val.length > 1024) {
+    const err = new Error("video360Url exceeds maximum length of 1024 characters");
+    err.code = "INVALID_VIDEO_360_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  const lower = val.toLowerCase();
+  if (lower.startsWith("javascript:") || lower.startsWith("data:")) {
+    const err = new Error("video360Url must not use javascript: or data: schemes");
+    err.code = "INVALID_VIDEO_360_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  if (val.startsWith("/assets/boutique/videos/")) {
+    if (!val.includes("..") && !val.includes("\\") && /^\/assets\/boutique\/videos\/[a-zA-Z0-9/_\-.]+$/.test(val)) {
+      return val;
+    }
+    const err = new Error("Invalid /assets/boutique/videos/ path");
+    err.code = "INVALID_VIDEO_360_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  if (val.startsWith("/api/media/")) {
+    if (/^\/api\/media\/[a-zA-Z0-9-]{8,64}$/.test(val)) {
+      return val;
+    }
+    const err = new Error("Invalid /api/media/ video path");
+    err.code = "INVALID_VIDEO_360_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  if (val.startsWith("https://") || val.startsWith("http://")) {
+    if (!/[\r\n\s]/.test(val)) {
+      try {
+        const parsed = new URL(val);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return val;
+        }
+      } catch {
+        // fall through to error
+      }
+    }
+    const err = new Error("Invalid remote video360Url");
+    err.code = "INVALID_VIDEO_360_URL";
+    err.statusCode = 400;
+    throw err;
+  }
+  const err = new Error("video360Url must be an /assets/boutique/videos/... path, /api/media/... path, http(s):// URL, or empty string");
+  err.code = "INVALID_VIDEO_360_URL";
   err.statusCode = 400;
   throw err;
 }
@@ -124,7 +198,10 @@ function sanitizeBoutiqueConfigPayload(body) {
     err.statusCode = 400;
     throw err;
   }
-  const roomImage = sanitizeBoutiqueImageUrl(body.roomImage, 4 * 1024 * 1024);
+  const roomImage = sanitizeBoutiqueImageUrl(body.roomImage, 4 * 1024 * 1024, { allowHttp: false });
+  const rawLighting = String(body.lightingPreset || "").trim().toLowerCase();
+  const lightingPreset = BOUTIQUE_LIGHTING_PRESETS.has(rawLighting) ? rawLighting : "warm";
+  const showBag = body.showBag !== false;
   if (body.items !== undefined && !Array.isArray(body.items)) {
     const err = new Error("items must be an array");
     err.code = "INVALID_BOUTIQUE_ITEMS";
@@ -136,20 +213,32 @@ function sanitizeBoutiqueConfigPayload(body) {
     .filter((it) => it && typeof it === "object")
     .map((it, idx) => {
       const rawCat = String(it.cat || "").trim().toLowerCase();
+      const rawAngles = Array.isArray(it.angles)
+        ? it.angles.slice(0, 4).map((a) => sanitizeBoutiqueImageUrl(a, 2 * 1024 * 1024, { allowHttp: true }))
+        : [];
+      const angles = rawAngles.some(Boolean) ? rawAngles : [];
+      const hangerOffsetY = Number.isFinite(Number(it.hangerOffsetY))
+        ? Math.max(-40, Math.min(40, Math.trunc(Number(it.hangerOffsetY))))
+        : 0;
       return {
         productId: typeof it.productId === "string" ? it.productId.trim().slice(0, 80) : "",
         slug: typeof it.slug === "string" ? it.slug.trim().toLowerCase().slice(0, 120) : "",
         order: Number.isFinite(Number(it.order)) ? Math.max(0, Math.min(999, Math.trunc(Number(it.order)))) : idx,
         enabled: it.enabled !== false,
         cat: BOUTIQUE_ALLOWED_CATS.has(rawCat) ? rawCat : "",
-        modelImage: sanitizeBoutiqueImageUrl(it.modelImage, 2 * 1024 * 1024),
-        hangerImage: sanitizeBoutiqueImageUrl(it.hangerImage, 2 * 1024 * 1024),
+        modelImage: sanitizeBoutiqueImageUrl(it.modelImage, 2 * 1024 * 1024, { allowHttp: true }),
+        hangerImage: sanitizeBoutiqueImageUrl(it.hangerImage, 2 * 1024 * 1024, { allowHttp: true }),
+        video360Url: sanitizeBoutiqueVideo360Url(it.video360Url),
+        angles,
+        hangerOffsetY,
       };
     })
     .sort((a, b) => a.order - b.order);
 
   return {
     roomImage,
+    lightingPreset,
+    showBag,
     items,
     updatedAt: new Date().toISOString(),
   };
@@ -167,7 +256,7 @@ export async function handlePhase7Routes({
   adminService,
   catalogRepository = null,
   csrfSecret = "",
-  loadBoutiqueConfig = async () => ({ roomImage: "", items: [] }),
+  loadBoutiqueConfig = async () => ({ roomImage: "", lightingPreset: "warm", showBag: true, items: [] }),
   saveBoutiqueConfig = async (cfg) => cfg,
 }) {
   // 1. Public Approved Product Reviews & Customer Verified-Purchase Review Submission
